@@ -1,11 +1,16 @@
+/* ========================================
+   NOOR AI LABS - LMS COURSE MANAGEMENT
+   Team Theme: White, Lavender & Purple
+======================================== */
+
 :root {
-  --primary: #7200A8;
+  --primary: #8B00D1;
   --primary-light: #F3E5FA;
-  --background: #F0EAFB;
+  --background: #FBFAFF;
   --white: #FFFFFF;
   --text: #282332;
   --muted: #85808F;
-  --border: #EAE5F0;
+  --border: #EEEAF5;
   --green: #169B62;
   --green-bg: #E5F7EE;
   --orange: #D58A27;
@@ -20,10 +25,15 @@
   padding: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: Inter, Arial, sans-serif;
   background: var(--background);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -35,6 +45,8 @@ textarea {
 button {
   cursor: pointer;
 }
+
+/* APP SHELL */
 
 .app-shell {
   min-height: 100vh;
@@ -53,6 +65,7 @@ button {
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border);
+  box-shadow: 3px 0 15px rgba(54, 28, 75, 0.025);
 }
 
 .brand {
@@ -108,13 +121,14 @@ button {
 }
 
 .nav-item:hover {
-  background: var(--primary-light);
-  color: var(--primary);
+  background: #EBD7FA;
+  color: #7200A8;
+  transform: translateX(3px);
 }
 
 .nav-item.active {
-  background: var(--primary-light);
-  color: var(--primary);
+  background: #EBD7FA;
+  color: #7200A8;
   font-weight: 700;
 }
 
@@ -182,6 +196,10 @@ button {
   align-items: center;
   background: var(--white);
   border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 2px 12px rgba(54, 28, 75, 0.035);
 }
 
 .global-search {
@@ -189,7 +207,7 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #F8F6FA;
+  background: #FBFAFF;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -317,6 +335,12 @@ button {
   border: 1px solid var(--border);
   border-radius: 13px;
   box-shadow: var(--shadow);
+  transition: 0.25s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(114, 0, 168, 0.10);
 }
 
 .stat-icon {
@@ -396,8 +420,9 @@ button {
 }
 
 .primary-button:hover {
-  background: #570080;
+  background: #7200A8;
   box-shadow: 0 4px 12px rgba(114, 0, 168, 0.18);
+  transform: translateY(-2px);
 }
 
 .primary-button:disabled {
@@ -413,6 +438,7 @@ button {
   border-radius: 8px;
   padding: 10px 15px;
   font-size: 12px;
+  transition: 0.2s ease;
 }
 
 .secondary-button:hover,
@@ -578,9 +604,9 @@ button {
 
 .table-panel {
   padding: 13px;
-  background: #EAE2F5;
+  background: #F0EAFB;
   border-radius: 13px;
-  border: 1px solid #E4D9EF;
+  border: 1px solid #EAE2F5;
 }
 
 .course-table {
@@ -608,10 +634,16 @@ button {
   border-radius: 10px;
   box-shadow: 0 2px 7px rgba(54, 28, 75, 0.04);
   font-size: 11px;
+  transition: 0.2s ease;
 }
 
 .table-row:last-child {
   margin-bottom: 0;
+}
+
+.table-row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(54, 28, 75, 0.08);
 }
 
 .row-number {
@@ -764,6 +796,98 @@ button {
   font-size: 11px;
 }
 
+/* STUDENT COURSE ANIMATIONS */
+
+@keyframes courseFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(25px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes badgeGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(34, 197, 94, 0);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+  }
+}
+
+.page-content [style*="grid-template-columns"] > div {
+  animation: courseFadeIn 0.65s ease both;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.page-content [style*="grid-template-columns"] > div:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 14px 30px rgba(114, 0, 168, 0.13) !important;
+}
+
+.page-content .status-active {
+  animation: badgeGlow 2.5s ease-in-out infinite;
+}
+
+.page-content button {
+  transition: all 0.25s ease;
+}
+
+/* LEARNING PROGRESS */
+
+.learning-progress {
+  margin-top: 16px;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #81798D;
+  margin-bottom: 8px;
+}
+
+.progress-label strong {
+  color: #7200A8;
+}
+
+.progress-track {
+  height: 7px;
+  background: #EEE8F5;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7200A8, #B66AE0);
+  border-radius: 20px;
+  transition: width 1s ease;
+}
+
+/* VIEW COURSE BUTTON */
+
+.view-course-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 11px;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.view-course-btn:hover {
+  background: #7200A8;
+  transform: translateY(-2px);
+}
+
 /* RESPONSIVE DESIGN */
 
 @media (max-width: 1100px) {
@@ -798,15 +922,14 @@ button {
     padding: 0 0 25px;
   }
 
-  .brand > div:last-child,
-  .nav-item:not(.active),
-  .nav-item.active {
-    font-size: 0;
+  .brand > div:last-child {
+    display: none;
   }
 
   .nav-item {
     justify-content: center;
     padding: 12px 5px;
+    font-size: 0;
   }
 
   .nav-icon {
@@ -820,6 +943,7 @@ button {
   .topbar {
     height: 68px;
     padding: 0 13px;
+    position: relative;
   }
 
   .global-search {
@@ -882,113 +1006,28 @@ button {
   .heading-mark {
     display: none;
   }
-}
-/* ===== STUDENT COURSE ANIMATIONS ===== */
 
-@keyframes courseFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(25px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  .stat-card:hover,
+  .table-row:hover {
+    transform: none;
   }
 }
 
-@keyframes badgeGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 rgba(34, 197, 94, 0);
-  }
-  50% {
-    box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
-  }
+/* ACCESSIBILITY */
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #B66AE0;
+  outline-offset: 3px;
 }
 
-/* Student course cards */
-.page-content [style*="grid-template-columns"] > div {
-  animation: courseFadeIn 0.65s ease both;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.page-content [style*="grid-template-columns"] > div:hover {
-  transform: translateY(-7px);
-  box-shadow: 0 14px 30px rgba(114, 0, 168, 0.13) !important;
-}
-
-/* Published badge */
-.page-content .status-active {
-  animation: badgeGlow 2.5s ease-in-out infinite;
-}
-
-/* Smooth buttons */
-.page-content button {
-  transition: all 0.25s ease;
-}
-
-/* Respect reduced-motion settings */
 @media (prefers-reduced-motion: reduce) {
-  .page-content [style*="grid-template-columns"] > div,
-  .page-content .status-active {
-    animation: none;
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
-}
-/* Learning Progress Animation */
-
-.learning-progress {
-  margin-top: 16px;
-}
-
-.progress-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: #81798D;
-  margin-bottom: 8px;
-}
-
-.progress-label strong {
-  color: #7200A8;
-}
-
-.progress-track {
-  height: 7px;
-  background: #EEE8F5;
-  border-radius: 20px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #7200A8, #B66AE0);
-  border-radius: 20px;
-  animation: progressReveal 1.5s ease forwards;
-}
-
-@keyframes progressReveal {
-  from {
-    width: 0%;
-  }
-  to {
-    width: 0%;
-  }
-}
-.view-course-btn {
-  width: 100%;
-  margin-top: 16px;
-  padding: 11px;
-  border: none;
-  border-radius: 10px;
-  background: #7200A8;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.3s ease;
-}
-
-.view-course-btn:hover {
-  background: #560080;
-  transform: translateY(-2px);
 }
