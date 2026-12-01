@@ -29,7 +29,17 @@ const navItems = [
   { label: "Announcements", path: "/announcements", icon: Megaphone },
 ];
 
-export default function Layout({ children }: { children: ReactNode }) {
+interface LayoutProps {
+  children: ReactNode;
+  role?: "trainer" | "student";
+}
+
+export default function Layout({ children, role = "trainer" }: LayoutProps) {
+  const visibleNavItems =
+    role === "student"
+      ? [{ label: "My Assignments", path: "/student/assignments", icon: ClipboardList }]
+      : navItems;
+
   return (
     <div className="flex min-h-screen bg-[#faf9fe] text-[#211e31]">
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 overflow-y-auto border-r border-[#efebf5] bg-white px-4 py-5 md:block">
@@ -39,11 +49,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
           <div>
             <p className="text-[17px] font-bold leading-tight tracking-[-0.02em] text-[#171525]">Noor AI Labs</p>
-            <p className="mt-0.5 text-[13px] font-medium text-[#77728a]">LMS - Trainer</p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#77728a]">
+              LMS - {role === "student" ? "Student" : "Trainer"}
+            </p>
           </div>
         </div>
         <nav className="space-y-1.5">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -66,8 +78,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex-1 flex flex-col">
-        <header className="flex items-center justify-between border-b border-[#efebf5] bg-white px-8 py-4">
-          <div className="relative w-full max-w-[700px]">
+        <header className="flex flex-col gap-3 border-b border-[#efebf5] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-4">
+          <div className="relative w-full max-w-[700px] sm:flex-1">
             <Search
               size={19}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-[#79738d]"
@@ -77,7 +89,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               placeholder="Search students, batches, assignments..."
             />
           </div>
-          <div className="ml-6 flex items-center gap-5">
+          <div className="ml-0 flex items-center gap-5 self-end sm:ml-6 sm:self-auto">
             <button aria-label="Notifications" className="relative grid h-10 w-10 place-items-center rounded-full text-[#57536b] transition hover:bg-[#f8f5fd]">
               <Bell size={22} strokeWidth={1.9} />
               <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-rose-500" />
@@ -86,7 +98,9 @@ export default function Layout({ children }: { children: ReactNode }) {
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#efe4ff] text-[15px] font-bold text-purple-700 ring-2 ring-[#f8f3ff]">
                 T
               </div>
-              <span className="text-[15px] font-semibold text-[#252238]">Trainer</span>
+              <span className="text-[15px] font-semibold text-[#252238]">
+                {role === "student" ? "Student" : "Trainer"}
+              </span>
               <ChevronDown size={16} className="text-[#716b83]" />
             </button>
           </div>

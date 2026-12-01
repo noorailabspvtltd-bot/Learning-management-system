@@ -1,0 +1,420 @@
+import { ArrowLeft, Paperclip, X } from "lucide-react";
+import { useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import Layout from "../../components/Layout";
+import {
+  mockAssignments,
+  mockBatches,
+  mockCourses,
+  saveMockAssignment,
+} from "../../mock/assignmentMock";
+import type {
+  AssignmentAttachment,
+  AssignmentStatus,
+} from "../../types/assignment";
+
+const inputClass =
+  "mt-1.5 h-11 w-full rounded-xl border border-[#e6e0f5] bg-white px-4 text-sm text-[#302b42] outline-none transition placeholder:text-[#89839a] focus:border-purple-300 focus:ring-4 focus:ring-purple-100";
+
+function toLocalInput(iso: string | undefined) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export default function AssignmentForm() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const assignmentId = id ? Number(id) : null;
+  const existing = assignmentId
+    ? mockAssignments.find((assignment) => assignment.id === assignmentId)
+    : undefined;
+  const isEdit = Boolean(id);
+
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [description, setDescription] = useState(existing?.description ?? "");
+  const [instructions, setInstructions] = useState(existing?.instructions ?? "");
+  const [course, setCourse] = useState(existing?.course ?? "");
+  const [batches, setBatches] = useState<string[]>(existing?.batches ?? []);
+  const [postingDate, setPostingDate] = useState(
+    toLocalInput(existing?.posting_date),
+  );
+  const [dueDate, setDueDate] = useState(toLocalInput(existing?.due_date));
+  const [maxMarks, setMaxMarks] = useState(
+    existing ? String(existing.max_marks) : "100",
+  );
+  const [status, setStatus] = useState<AssignmentStatus>(
+    existing?.status ?? "draft",
+  );
+  const [attachments, setAttachments] = useState<AssignmentAttachment[]>(
+    existing?.attachments ?? [],
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+  const statusOptions: AssignmentStatus[] =
+    existing?.status === "published"
+      ? ["published", "closed"]
+      : existing?.status === "closed"
+        ? ["closed", "published"]
+        : ["draft", "published"];
+  const submitLabel = !isEdit
+    ? status === "draft"
+      ? "Save Draft"
+      : "Publish Assignment"
+    : status !== existing?.status
+      ? status === "closed"
+        ? "Close Assignment"
+        : status === "published"
+          ? "Publish Assignment"
+          : "Save Draft"
+      : "Save Changes";
+
+  if (isEdit && !existing) {
+    return (
+      <Layout>
+        <p role="alert" className="text-sm text-red-600">
+          Assignment not found.
+        </p>
+        <Link
+          to="/assignments"
+          className="mt-3 inline-block text-sm font-semibold text-purple-700"
+        >
+          Back to assignments
+        </Link>
+      </Layout>
+    );
+  }
+
+  const toggleBatch = (name: string) => {
+    setBatches((current) =>
+      current.includes(name)
+        ? current.filter((batch) => batch !== name)
+        : [...current, name],
+    );
+  };
+
+  const addAttachments = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    const newAttachments = files.map((file, index) => ({
+      id: `${Date.now()}-${index}`,
+      name: file.name,
+      url: URL.createObjectURL(file),
+    }));
+    setAttachments((current) => [...current, ...newAttachments]);
+    event.currentTarget.value = "";
+  };
+
+  const removeAttachment = (attachment: AssignmentAttachment) => {
+    if (attachment.url.startsWith("blob:")) URL.revokeObjectURL(attachment.url);
+    setAttachments((current) =>
+      current.filter((item) => item.id !== attachment.id),
+    );
+  };
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!title.trim()) next.title = "Enter an assignment title.";
+    if (!description.trim()) next.description = "Enter a short description.";
+    if (!instructions.trim()) next.instructions = "Add instructions for students.";
+    if (!course) next.course = "Choose a course.";
+    if (batches.length === 0) next.batches = "Select at least one batch.";
+    if (!postingDate) next.postingDate = "Choose when this assignment is posted.";
+    if (!dueDate) next.dueDate = "Choose a submission deadline.";
+    if (postingDate && dueDate && new Date(dueDate) <= new Date(postingDate)) {
+      next.dueDate = "The due date must be after the posting date.";
+    }
+
+    const marks = Number(maxMarks);
+    if (!Number.isInteger(marks) || marks <= 0) {
+      next.maxMarks = "Maximum marks must be a whole number above 0.";
+    }
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError("");
+    if (!validate()) return;
+
+    try {
+      saveMockAssignment(assignmentId, {
+        title: title.trim(),
+        description: description.trim(),
+        instructions: instructions.trim(),
+        course,
+        batches,
+        posting_date: new Date(postingDate).toISOString(),
+        due_date: new Date(dueDate).toISOString(),
+        max_marks: Number(maxMarks),
+        status,
+        attachments,
+      });
+      navigate("/assignments");
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not save assignment.",
+      );
+    }
+  };
+
+  const error = (key: string) =>
+    errors[key] ? (
+      <p className="mt-1 text-sm font-medium text-red-600">{errors[key]}</p>
+    ) : null;
+
+  return (
+    <Layout>
+      <Link
+        to="/assignments"
+        className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-purple-700 transition hover:text-purple-900"
+      >
+        <ArrowLeft aria-hidden="true" size={17} />
+        Back to assignments
+      </Link>
+
+      <h1 className="mb-2 text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
+        {isEdit ? "Edit Assignment" : "Create Assignment"}
+      </h1>
+      <p className="mb-6 text-sm text-[#6c6680]">
+        Add the details students need, then choose when and where it is assigned.
+      </p>
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="max-w-3xl space-y-5 rounded-2xl bg-white p-5 shadow-[0_2px_9px_rgba(65,47,105,0.07)] sm:p-7"
+      >
+        <div>
+          <label htmlFor="assignment-title" className="text-sm font-semibold text-[#35304a]">
+            Title
+          </label>
+          <input
+            id="assignment-title"
+            className={inputClass}
+            placeholder="e.g. Python Loops Practice"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            aria-invalid={Boolean(errors.title)}
+          />
+          {error("title")}
+        </div>
+
+        <div>
+          <label htmlFor="assignment-description" className="text-sm font-semibold text-[#35304a]">
+            Description
+          </label>
+          <textarea
+            id="assignment-description"
+            className={`${inputClass} min-h-20 py-3`}
+            placeholder="Give students a short overview"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            aria-invalid={Boolean(errors.description)}
+          />
+          {error("description")}
+        </div>
+
+        <div>
+          <label htmlFor="assignment-instructions" className="text-sm font-semibold text-[#35304a]">
+            Instructions
+          </label>
+          <textarea
+            id="assignment-instructions"
+            className={`${inputClass} min-h-32 py-3`}
+            placeholder="Explain what students need to do and what to submit"
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
+            aria-invalid={Boolean(errors.instructions)}
+          />
+          {error("instructions")}
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="assignment-course" className="text-sm font-semibold text-[#35304a]">
+              Course
+            </label>
+            <select
+              id="assignment-course"
+              className={inputClass}
+              value={course}
+              onChange={(event) => setCourse(event.target.value)}
+              aria-invalid={Boolean(errors.course)}
+            >
+              <option value="">Select a course</option>
+              {mockCourses.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            {error("course")}
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold text-[#35304a]">Assigned batches</p>
+            <div className="mt-1.5 grid gap-2 rounded-xl border border-[#e6e0f5] p-3">
+              {mockBatches.map((name) => (
+                <label key={name} className="flex items-center gap-2 text-sm text-[#4c485e]">
+                  <input
+                    type="checkbox"
+                    checked={batches.includes(name)}
+                    onChange={() => toggleBatch(name)}
+                    className="h-4 w-4 accent-purple-600"
+                  />
+                  {name}
+                </label>
+              ))}
+            </div>
+            {error("batches")}
+          </div>
+
+          <div>
+            <label htmlFor="posting-date" className="text-sm font-semibold text-[#35304a]">
+              Posting date and time
+            </label>
+            <input
+              id="posting-date"
+              type="datetime-local"
+              className={inputClass}
+              value={postingDate}
+              onChange={(event) => setPostingDate(event.target.value)}
+              aria-invalid={Boolean(errors.postingDate)}
+            />
+            {error("postingDate")}
+          </div>
+
+          <div>
+            <label htmlFor="due-date" className="text-sm font-semibold text-[#35304a]">
+              Submission due date and time
+            </label>
+            <input
+              id="due-date"
+              type="datetime-local"
+              className={inputClass}
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+              aria-invalid={Boolean(errors.dueDate)}
+            />
+            {error("dueDate")}
+          </div>
+
+          <div>
+            <label htmlFor="max-marks" className="text-sm font-semibold text-[#35304a]">
+              Maximum marks
+            </label>
+            <input
+              id="max-marks"
+              type="number"
+              min={1}
+              step={1}
+              className={inputClass}
+              value={maxMarks}
+              onChange={(event) => setMaxMarks(event.target.value)}
+              aria-invalid={Boolean(errors.maxMarks)}
+            />
+            {error("maxMarks")}
+          </div>
+
+          <div>
+            <label htmlFor="assignment-status" className="text-sm font-semibold text-[#35304a]">
+              Status
+            </label>
+            <select
+              id="assignment-status"
+              className={inputClass}
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as AssignmentStatus)
+              }
+            >
+              {statusOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option[0].toUpperCase() + option.slice(1)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[#777184]">
+              {status === "draft"
+                ? "Drafts are hidden from students."
+                : status === "published"
+                  ? "Published assignments are visible to the selected batches."
+                  : "Closed assignments are hidden from students and cannot accept submissions."}
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-[#35304a]">
+            Attachments (optional)
+          </p>
+          <label className="mt-1.5 inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#e5def8] bg-white px-4 text-sm font-semibold text-purple-700 transition hover:bg-purple-50">
+            <Paperclip aria-hidden="true" size={17} />
+            Add files
+            <input
+              type="file"
+              multiple
+              className="sr-only"
+              onChange={addAttachments}
+            />
+          </label>
+          {attachments.length > 0 ? (
+            <ul className="mt-3 space-y-2">
+              {attachments.map((attachment) => (
+                <li
+                  key={attachment.id}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-[#f8f6fc] px-3 py-2 text-sm"
+                >
+                  <a
+                    href={attachment.url}
+                    download={attachment.name}
+                    className="truncate font-medium text-purple-700 hover:underline"
+                  >
+                    {attachment.name}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(attachment)}
+                    aria-label={`Remove ${attachment.name}`}
+                    className="rounded p-1 text-[#777184] hover:bg-white hover:text-red-600"
+                  >
+                    <X aria-hidden="true" size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-[#777184]">No files attached.</p>
+          )}
+          <p className="mt-2 text-xs text-[#777184]">
+            Files are held in this browser session only; they are not uploaded to a server.
+          </p>
+        </div>
+
+        {formError && (
+          <p role="alert" className="text-sm font-medium text-red-600">
+            {formError}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-3 border-t border-[#f0edf5] pt-5">
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white transition hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-200"
+          >
+            {submitLabel}
+          </button>
+          <Link
+            to="/assignments"
+            className="inline-flex h-11 items-center rounded-xl border border-[#e5def8] bg-white px-5 text-sm font-semibold text-[#35304a] transition hover:bg-purple-50"
+          >
+            Cancel
+          </Link>
+        </div>
+      </form>
+    </Layout>
+  );
+}
