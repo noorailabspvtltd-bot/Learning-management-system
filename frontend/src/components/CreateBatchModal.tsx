@@ -3,17 +3,15 @@ import { Icon } from './Icon'
 import { MAX_BATCH_STUDENTS, type Batch, type BatchStatus, type CreateBatchPayload } from '../types/batch'
 import { normalizeBatchDates } from '../utils/batchDates'
 
-const createStatusOptions: { value: BatchStatus; label: string }[] = [
-  { value: 'PLANNED', label: 'Planned' },
-  { value: 'ONGOING', label: 'Ongoing' },
-]
-
 const statusLabels: Record<BatchStatus, string> = {
   PLANNED: 'Planned',
   ONGOING: 'Ongoing',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 }
+
+const statusOptions: BatchStatus[] = ['PLANNED', 'ONGOING', 'COMPLETED', 'CANCELLED']
+const creatableStatuses: BatchStatus[] = ['PLANNED', 'ONGOING']
 
 interface CreateBatchModalProps {
   onClose: () => void
@@ -124,24 +122,19 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
             <span>Start date <em>*</em></span>
             <input
               required
-              type="text"
-              maxLength={10}
-              pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
+              type="date"
               value={form.start_date}
               onChange={(event) => update('start_date', event.currentTarget.value)}
-              placeholder="YYYY-MM-DD"
             />
           </label>
           <label className="form-field">
             <span>End date <em>*</em></span>
             <input
               required
-              type="text"
-              maxLength={10}
-              pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
+              type="date"
+              min={form.start_date || undefined}
               value={form.end_date}
               onChange={(event) => update('end_date', event.currentTarget.value)}
-              placeholder="YYYY-MM-DD"
             />
           </label>
           <label className="form-field form-field-wide">
@@ -150,17 +143,21 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
               value={form.status}
               disabled={isEditing}
               onChange={(event) => {
-                const selectedStatus = createStatusOptions.find(
-                  (option) => option.value === event.currentTarget.value,
+                const selectedStatus = statusOptions.find(
+                  (status) => status === event.currentTarget.value,
                 )
-                if (selectedStatus) update('status', selectedStatus.value)
+                if (selectedStatus) update('status', selectedStatus)
               }}
             >
-              {isEditing
-                ? <option value={form.status}>{statusLabels[form.status]}</option>
-                : createStatusOptions.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
+              {statusOptions.map((value) => (
+                <option
+                  key={value}
+                  value={value}
+                  disabled={!isEditing && !creatableStatuses.includes(value)}
+                >
+                  {statusLabels[value]}
+                </option>
+              ))}
             </select>
           </label>
 
