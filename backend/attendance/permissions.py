@@ -35,12 +35,7 @@ def is_student(user):
 
 def require_admin_or_trainer(user):
     if not (is_admin(user) or is_trainer(user)):
-        raise PermissionDenied("Staff or admin access is required.")
-
-
-def require_staff(user):
-    if not (user.is_authenticated and (user.is_staff or user.is_superuser or is_admin(user))):
-        raise PermissionDenied("Staff access is required.")
+        raise PermissionDenied("Admin or trainer access is required.")
 
 
 def student_profile_for(user):
