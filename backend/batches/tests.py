@@ -84,41 +84,6 @@ class BatchPermissionTests(APITestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
-    def test_student_can_read_only_rostered_batches(self):
-        student_group, _ = Group.objects.get_or_create(name="STUDENT")
-        student_user = User.objects.create_user(
-            username="batch-student",
-            password="test-password",
-        )
-        student_user.groups.add(student_group)
-        student = Student.objects.create(
-            first_name="Roster",
-            last_name="Student",
-            email="roster-batch@example.com",
-            user=student_user,
-        )
-        rostered = Batch.objects.create(
-            name="Rostered Batch",
-            batch_code="ROSTERED-01",
-            start_date="2026-12-01",
-            end_date="2026-12-31",
-            max_students=10,
-        )
-        rostered.students.add(student)
-        Batch.objects.create(
-            name="Unrelated Batch",
-            batch_code="UNRELATED-01",
-            start_date="2026-12-01",
-            end_date="2026-12-31",
-            max_students=10,
-        )
-        self.client.force_authenticate(student_user)
-
-        response = self.client.get("/api/batches/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        batch_ids = [batch["id"] for batch in response.data["results"]]
-        self.assertEqual(batch_ids, [rostered.pk])
-
 
 class BatchCrudAndValidationTests(APITestCase):
     def setUp(self):

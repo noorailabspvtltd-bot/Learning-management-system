@@ -1,5 +1,5 @@
 from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 import re
 
 from django.db.models import Count, Q
@@ -101,28 +101,6 @@ def dashboard_summary(user, batch, month_value):
     total_records = counts["total"]
     average = round(counts["present"] * 100 / total_records) if total_records else 0
 
-    previous_month_start = (start_date.replace(day=1) - timedelta(days=1)).replace(day=1)
-    previous_month_end = previous_month_start.replace(
-        day=monthrange(previous_month_start.year, previous_month_start.month)[1]
-    )
-    previous_records = Attendance.objects.filter(
-        session__batch=batch,
-        session__session_date__range=(previous_month_start, previous_month_end),
-    )
-    if accessible_student is not None:
-        previous_records = previous_records.filter(student=accessible_student)
-    previous_counts = previous_records.aggregate(
-        total=Count("id"),
-        present=Count("id", filter=Q(status=Attendance.Status.PRESENT)),
-    )
-    previous_total = previous_counts["total"]
-    previous_average = (
-        round(previous_counts["present"] * 100 / previous_total)
-        if previous_total
-        else 0
-    )
-    trend = average - previous_average
-
     latest_sessions = Session.objects.filter(
         batch=batch,
         session_date__range=(start_date, end_date),
@@ -151,8 +129,6 @@ def dashboard_summary(user, batch, month_value):
 
     return {
         "average_attendance": average,
-        "previous_average_attendance": previous_average,
-        "attendance_trend": trend,
         "total_students": roster_count,
         "present_students": present_students,
         "absent_students": absent_students,
