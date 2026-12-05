@@ -1,9 +1,10 @@
-export interface AttendanceSummary {
+export interface AttendanceDashboard {
   average_attendance: number
+  previous_average_attendance: number
+  attendance_trend: number
   total_students: number
   present_students: number
   absent_students: number
-  students: AttendanceReportStudent[]
 }
 
 export interface AttendanceReportStudent {
@@ -15,30 +16,13 @@ export interface AttendanceReportStudent {
   attendance_percentage: number
 }
 
-export interface AttendanceRecord {
-  id: number
-  student: number
-  student_name: string
-  date: string
-  status: 'PRESENT' | 'ABSENT'
-  remarks: string
-  marked_by: number | null
-  marked_by_name: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface Student {
-  id: number
-  first_name: string
-  last_name: string
-  email: string
-  is_active: boolean
-}
-
-export interface PaginatedResponse<T> {
-  count: number
-  next: string | null
-  previous: string | null
-  results: T[]
+export interface AttendanceReport {
+  batch: {
+    id: number
+    name: string
+    batch_code: string
+  }
+  month: string
+  total_sessions: number
+  students: AttendanceReportStudent[]
 }
