@@ -39,6 +39,7 @@ export default function StudentForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState<Student>(empty);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
 
@@ -46,12 +47,18 @@ export default function StudentForm() {
     if (!id) return;
     let cancelled = false;
     setLoading(true);
+    setLoadError("");
     getStudent(id)
       .then((response) => {
         if (!cancelled) setForm(response.data);
       })
-      .catch(() => {
-        if (!cancelled) setError("We couldn’t load this student. Please return to the list and try again.");
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError(
+          axios.isAxiosError(err) && err.response?.status === 404
+            ? "This student could not be found. They may have been removed."
+            : "We couldn’t load this student. Check your connection and try again.",
+        );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -134,6 +141,13 @@ export default function StudentForm() {
           <div className="student-form-content">
             {loading ? (
               <div className="py-12 text-center text-sm font-medium text-[#777187]">Loading student details…</div>
+            ) : loadError ? (
+              <div role="alert" className="flex flex-col items-start gap-4 rounded-xl border border-[#dfe6f5] bg-[#f8faff] p-6 text-sm text-[#514d64]">
+                <p>{loadError}</p>
+                <Link to="/students" className="font-semibold text-[#315fd1] hover:underline">
+                  Return to student list
+                </Link>
+              </div>
             ) : (
               <>
                 {error && (

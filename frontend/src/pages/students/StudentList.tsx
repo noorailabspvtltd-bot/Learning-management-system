@@ -21,6 +21,9 @@ export default function StudentList() {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError("");
+    setHasNext(false);
     getStudents(page, search)
       .then((res) => {
         if (cancelled) return;
@@ -29,7 +32,9 @@ export default function StudentList() {
         setError("");
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load students");
+        if (cancelled) return;
+        setStudents([]);
+        setError("Could not load students. Check that the backend is running, then try again.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -116,7 +121,6 @@ export default function StudentList() {
             placeholder="Search by name or email..."
             value={search}
             onChange={(event) => {
-              setLoading(true);
               setPage(1);
               setSearch(event.target.value);
             }}
@@ -149,10 +153,21 @@ export default function StudentList() {
         {loading && <p className="p-6 text-sm text-[#6c6680]">Loading students…</p>}
         {error && <p className="p-6 text-sm text-red-600">{error}</p>}
         {!loading && !error && students.length === 0 && (
-          <p className="p-6 text-sm text-[#6c6680]">No students found.</p>
+          <div className="p-6 text-sm text-[#6c6680]">
+            <p>{search.trim() ? `No students found for “${search.trim()}”.` : "No students have been added yet."}</p>
+            {search.trim() && (
+              <button
+                type="button"
+                className="mt-2 font-semibold text-[#315fd1] hover:underline"
+                onClick={() => setSearch("")}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
         )}
 
-        {!error && students.length > 0 && (
+        {!loading && !error && students.length > 0 && (
           <table className="w-full min-w-[920px] border-separate border-spacing-y-2 text-left">
             <thead className="text-[13px] font-semibold text-[#45456b]">
               <tr>
