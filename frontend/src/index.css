@@ -1,23 +1,29 @@
 @import "tailwindcss";
 
+:root {
+  --brand-blue: #0878f9;
+  --brand-purple: #682be5;
+  --brand-gradient: linear-gradient(105deg, var(--brand-blue) 0%, var(--brand-purple) 100%);
+}
+
 body {
-  background-color: #f8f7fc;
+  background-color: #f8faff;
 }
 
 .student-form-card {
   overflow: hidden;
-  border: 1px solid #ece6f5;
+  border: 1px solid #e4e9f7;
   border-radius: 22px;
   background: #fff;
-  box-shadow: 0 16px 45px rgb(57 44 89 / 8%);
+  box-shadow: 0 16px 45px rgb(45 65 125 / 8%);
 }
 
 .student-form-card-header {
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid #eee8f7;
-  background: linear-gradient(100deg, #f4edff 0%, #faf8ff 55%, #f7f4fd 100%);
+  border-bottom: 1px solid #e7eafb;
+  background: linear-gradient(100deg, #edf5ff 0%, #f5f3ff 58%, #fbfaff 100%);
   padding: 20px 32px;
 }
 
@@ -49,7 +55,7 @@ body {
   display: block;
   width: 100%;
   height: 48px;
-  border: 1px solid #e7e1f1;
+  border: 1px solid #e1e7f4;
   border-radius: 12px;
   background: #fff;
   padding: 0 16px;
@@ -65,12 +71,12 @@ body {
 }
 
 .student-form-input:hover {
-  border-color: #d5c9e9;
+  border-color: #b6c8f2;
 }
 
 .student-form-input:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 4px #ede9fe;
+  border-color: #668af0;
+  box-shadow: 0 0 0 4px #eaf1ff;
 }
 
 .student-form-input.with-icon {
@@ -123,7 +129,7 @@ textarea.student-form-input {
   justify-content: space-between;
   gap: 16px;
   margin-top: 32px;
-  border-top: 1px solid #eeeaf4;
+  border-top: 1px solid #e8ebf4;
   padding-top: 24px;
 }
 
@@ -156,14 +162,14 @@ textarea.student-form-input {
 }
 
 .student-form-button.primary {
-  border-color: #6d28d9;
-  background: #6d28d9;
+  border-color: transparent;
+  background: var(--brand-gradient);
   color: #fff;
-  box-shadow: 0 5px 14px rgb(109 40 217 / 20%);
+  box-shadow: 0 5px 14px rgb(76 79 210 / 22%);
 }
 
 .student-form-button.primary:hover {
-  background: #5b21b6;
+  filter: brightness(0.95);
 }
 
 .student-form-button:disabled {

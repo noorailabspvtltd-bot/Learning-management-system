@@ -91,7 +91,7 @@ export default function StudentForm() {
       <div className="mx-auto max-w-5xl">
         <Link
           to="/students"
-          className="mb-6 inline-flex items-center gap-2 rounded-lg py-1 text-sm font-semibold text-[#716b82] transition hover:text-purple-700"
+          className="mb-6 inline-flex items-center gap-2 rounded-lg py-1 text-sm font-semibold text-[#716b82] transition hover:text-[#315fd1]"
         >
           <ArrowLeft aria-hidden="true" size={17} />
           Back to students
@@ -99,7 +99,7 @@ export default function StudentForm() {
 
         <div className="mb-7 flex items-center justify-between gap-4">
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-purple-700">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#315fd1]">
               Student directory
             </p>
             <h1 className="text-[32px] font-bold tracking-[-0.045em] text-[#19172c]">
@@ -111,21 +111,21 @@ export default function StudentForm() {
                 : "Add a learner to your academy and keep their details in one place."}
             </p>
           </div>
-          <div className="hidden h-14 w-14 items-center justify-center rounded-2xl bg-[#eee5ff] text-purple-700 shadow-sm sm:flex">
+          <div className="hidden h-14 w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#e8f3ff_0%,#f0eaff_100%)] text-[#5424cc] shadow-sm sm:flex">
             <UserRoundPlus aria-hidden="true" size={26} strokeWidth={1.8} />
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="student-form-card">
           <div className="student-form-card-header">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-purple-700 shadow-sm ring-1 ring-[#e9e0f7]">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[#5424cc] shadow-sm ring-1 ring-[#e2eaff]">
               <UserRoundPlus aria-hidden="true" size={21} />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="font-bold text-[#28243a]">Student information</h2>
               <p className="mt-1 text-xs text-[#827c93]">Fields marked with * are required.</p>
             </div>
-            <span className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#6b50a8] ring-1 ring-[#e9e0f7] sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#4d46ae] ring-1 ring-[#e2eaff] sm:inline-flex">
               <Check aria-hidden="true" size={14} />
               Profile details
             </span>
@@ -144,7 +144,7 @@ export default function StudentForm() {
 
                 <div className="student-form-grid">
                   <label className={labelClassName} htmlFor="first_name">
-                    First name <span className="text-purple-700">*</span>
+                    First name <span className="text-[#245ed8">*</span>
                     <span className="student-form-control">
                       <input
                         id="first_name"
@@ -159,7 +159,7 @@ export default function StudentForm() {
                     </span>
                   </label>
                   <label className={labelClassName} htmlFor="last_name">
-                    Last name <span className="text-purple-700">*</span>
+                    Last name <span className="text-[#245ed8">*</span>
                     <span className="student-form-control">
                       <input
                         id="last_name"
@@ -175,7 +175,7 @@ export default function StudentForm() {
                   </label>
 
                   <label className={labelClassName} htmlFor="email">
-                    Email address <span className="text-purple-700">*</span>
+                    Email address <span className="text-[#245ed8">*</span>
                     <span className="student-form-control">
                       <Mail aria-hidden="true" size={17} className="student-form-field-icon" />
                       <input
