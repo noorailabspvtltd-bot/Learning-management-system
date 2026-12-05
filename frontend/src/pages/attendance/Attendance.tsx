@@ -117,6 +117,7 @@ export default function Attendance() {
   }
 
   const averageAttendance = dashboard?.average_attendance ?? 0;
+  const attendanceTrend = dashboard?.attendance_trend ?? 0;
 
   return (
     <Layout>
@@ -193,10 +194,32 @@ export default function Attendance() {
             aria-label={`${averageAttendance}% average attendance`}
           >
             <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-white">
-              <h2 className="text-4xl font-bold text-[#19172c]">
-                {loadingReport ? "—" : `${averageAttendance}%`}
-              </h2>
+              {loadingReport ? (
+                <div className="h-10 w-16 animate-pulse rounded-lg bg-[#e9e3f8]" />
+              ) : (
+                <h2 className="text-4xl font-bold text-[#19172c]">
+                  {averageAttendance}%
+                </h2>
+              )}
               <p className="text-sm font-semibold text-[#625a7b]">Average</p>
+              {!loadingReport && (
+                <p
+                  className={`mt-0.5 text-xs font-semibold ${
+                    attendanceTrend > 0
+                      ? "text-green-700"
+                      : attendanceTrend < 0
+                        ? "text-red-700"
+                        : "text-[#625a7b]"
+                  }`}
+                  aria-label={`Attendance trend ${attendanceTrend >= 0 ? "up" : "down"} ${Math.abs(attendanceTrend)} percent`}
+                >
+                  {attendanceTrend > 0
+                    ? `↑ +${attendanceTrend}%`
+                    : attendanceTrend < 0
+                      ? `↓ ${attendanceTrend}%`
+                      : "— 0%"}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -204,9 +227,13 @@ export default function Attendance() {
         <div className="flex items-center gap-4 rounded-2xl bg-[#f0eafe] p-6">
           <Users size={30} className="shrink-0 text-purple-600" />
           <div>
-            <h2 className="text-3xl font-bold text-[#19172c]">
-              {loadingReport ? "—" : dashboard?.total_students ?? 0}
-            </h2>
+            {loadingReport ? (
+              <div className="h-8 w-12 animate-pulse rounded-lg bg-[#ddd3ef]" />
+            ) : (
+              <h2 className="text-3xl font-bold text-[#19172c]">
+                {dashboard?.total_students ?? 0}
+              </h2>
+            )}
             <p className="text-sm text-[#625a7b]">Total Students</p>
           </div>
         </div>
@@ -214,9 +241,13 @@ export default function Attendance() {
         <div className="flex items-center gap-4 rounded-2xl bg-green-50 p-6">
           <CheckCircle size={30} className="shrink-0 text-green-600" />
           <div>
-            <h2 className="text-3xl font-bold text-green-800">
-              {loadingReport ? "—" : dashboard?.present_students ?? 0}
-            </h2>
+            {loadingReport ? (
+              <div className="h-8 w-12 animate-pulse rounded-lg bg-green-100" />
+            ) : (
+              <h2 className="text-3xl font-bold text-green-800">
+                {dashboard?.present_students ?? 0}
+              </h2>
+            )}
             <p className="text-sm text-green-700">Present</p>
           </div>
         </div>
@@ -224,9 +255,13 @@ export default function Attendance() {
         <div className="flex items-center gap-4 rounded-2xl bg-red-50 p-6">
           <XCircle size={30} className="shrink-0 text-red-600" />
           <div>
-            <h2 className="text-3xl font-bold text-red-800">
-              {loadingReport ? "—" : dashboard?.absent_students ?? 0}
-            </h2>
+            {loadingReport ? (
+              <div className="h-8 w-12 animate-pulse rounded-lg bg-red-100" />
+            ) : (
+              <h2 className="text-3xl font-bold text-red-800">
+                {dashboard?.absent_students ?? 0}
+              </h2>
+            )}
             <p className="text-sm text-red-700">Absent</p>
           </div>
         </div>
