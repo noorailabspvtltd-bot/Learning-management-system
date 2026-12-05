@@ -13,6 +13,20 @@ class BatchViewSet(viewsets.ModelViewSet):
     serializer_class = BatchSerializer
     authentication_classes = [SessionAuthentication, JWTAuthentication]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if (
+            user
+            and user.is_authenticated
+            and not (user.is_staff or user.is_superuser)
+            and not user.groups.filter(name="ADMIN").exists()
+            and not user.groups.filter(name="TRAINER").exists()
+            and user.groups.filter(name="STUDENT").exists()
+        ):
+            queryset = queryset.filter(students__user=user)
+        return queryset
+
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsStaffOrTrainerReadOnly()]

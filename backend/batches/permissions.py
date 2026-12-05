@@ -18,7 +18,7 @@ class IsStaffOrSuperuser(BasePermission):
 
 
 class IsStaffOrTrainerReadOnly(IsStaffOrSuperuser):
-    message = "Staff or trainer access is required to view batches."
+    message = "Staff, trainer, or student access is required to view batches."
 
     def has_permission(self, request, view):
         if super().has_permission(request, view):
@@ -28,5 +28,8 @@ class IsStaffOrTrainerReadOnly(IsStaffOrSuperuser):
             request.method in SAFE_METHODS
             and user
             and user.is_authenticated
-            and user.groups.filter(name="TRAINER").exists()
+            and (
+                user.groups.filter(name="TRAINER").exists()
+                or user.groups.filter(name="STUDENT").exists()
+            )
         )

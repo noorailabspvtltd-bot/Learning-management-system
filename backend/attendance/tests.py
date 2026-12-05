@@ -230,6 +230,8 @@ class AttendanceApiTests(AttendanceSetupMixin, APITestCase):
             dashboard.data,
             {
                 "average_attendance": 50,
+                "previous_average_attendance": 0,
+                "attendance_trend": 50,
                 "total_students": 2,
                 "present_students": 1,
                 "absent_students": 1,
@@ -259,6 +261,42 @@ class AttendanceApiTests(AttendanceSetupMixin, APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_dashboard_reports_previous_month_trend(self):
+        previous_session = Session.objects.create(
+            batch=self.batch,
+            title="Previous month",
+            session_date="2026-11-20",
+        )
+        Attendance.objects.create(
+            session=previous_session,
+            student=self.first_student,
+            status=Attendance.Status.PRESENT,
+        )
+        Attendance.objects.create(
+            session=previous_session,
+            student=self.second_student,
+            status=Attendance.Status.PRESENT,
+        )
+        Attendance.objects.create(
+            session=self.session,
+            student=self.first_student,
+            status=Attendance.Status.PRESENT,
+        )
+        Attendance.objects.create(
+            session=self.session,
+            student=self.second_student,
+            status=Attendance.Status.ABSENT,
+        )
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.get(
+            f"/api/attendance/dashboard/?batch={self.batch.pk}&month=2026-12"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["previous_average_attendance"], 100)
+        self.assertEqual(response.data["attendance_trend"], -50)
 
     def test_bulk_marking_is_idempotent_and_requires_full_batch(self):
         self.client.force_authenticate(self.trainer)
