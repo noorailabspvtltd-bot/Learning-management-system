@@ -11,6 +11,14 @@ const api = axios.create({
   },
 })
 
+api.interceptors.request.use((config) => {
+  const accessToken = sessionStorage.getItem('accessToken')
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`
+  }
+  return config
+})
+
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const data: unknown = error.response?.data
