@@ -1,69 +1,79 @@
 import api from './api'
-import type { AttendanceDashboard, AttendanceReport } from '../types/attendance'
+import type {
+  AttendanceRecord,
+  AttendanceSummary,
+  PaginatedResponse,
+  Student,
+} from '../types/attendance'
 
-interface AttendanceFilters {
-  batch: number
-  month: string
+export interface AttendanceFilters {
+  month?: number
+  year?: number
+  student?: number
   signal?: AbortSignal
 }
 
-const dashboardCache = new Map<string, { expiresAt: number; value: AttendanceDashboard }>()
-const reportCache = new Map<string, { expiresAt: number; value: AttendanceReport }>()
-const CACHE_TTL_MS = 30_000
-
-function cacheKey(batch: number, month: string) {
-  return `${batch}:${month}`
-}
-
-function readCache<T>(cache: Map<string, { expiresAt: number; value: T }>, key: string): T | null {
-  const cached = cache.get(key)
-  if (!cached) return null
-  if (cached.expiresAt <= Date.now()) {
-    cache.delete(key)
-    return null
-  }
-  return cached.value
-}
-
-export async function getAttendanceDashboard({
-  batch,
+export async function getAttendanceSummary({
   month,
+  year,
+  student,
   signal,
-}: AttendanceFilters): Promise<AttendanceDashboard> {
-  const key = cacheKey(batch, month)
-  const cached = readCache(dashboardCache, key)
-  if (cached) return cached
-  const response = await api.get<AttendanceDashboard>('/attendance/dashboard/', {
-    params: { batch, month },
+}: AttendanceFilters = {}): Promise<AttendanceSummary> {
+  const response = await api.get<AttendanceSummary>('/attendance/summary/', {
+    params: { month, year, student },
     signal,
   })
-  dashboardCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, value: response.data })
   return response.data
 }
 
-export async function getAttendanceReport({
-  batch,
+export async function getStudents(signal?: AbortSignal): Promise<Student[]> {
+  const students: Student[] = []
+  let url: string | null = '/students/'
+  while (url) {
+    const response: import('axios').AxiosResponse<PaginatedResponse<Student>> =
+      await api.get<PaginatedResponse<Student>>(url, { signal })
+    students.push(...response.data.results)
+    url = response.data.next
+  }
+  return students.filter((student) => student.is_active)
+}
+
+export async function bulkMarkAttendance(payload: {
+  date: string
+  records: Array<{ student: number; status: 'PRESENT' | 'ABSENT'; remarks: string }>
+}): Promise<AttendanceRecord[]> {
+  const response = await api.post<AttendanceRecord[]>('/attendance/bulk/', payload)
+  return response.data
+}
+
+export async function getAttendanceHistory({
   month,
+  year,
+  student,
+  status,
+  search,
+  page,
   signal,
-}: AttendanceFilters): Promise<AttendanceReport> {
-  const key = cacheKey(batch, month)
-  const cached = readCache(reportCache, key)
-  if (cached) return cached
-  const response = await api.get<AttendanceReport>('/attendance/report/', {
-    params: { batch, month },
+}: AttendanceFilters & {
+  status?: 'PRESENT' | 'ABSENT'
+  search?: string
+  page?: number
+}): Promise<PaginatedResponse<AttendanceRecord>> {
+  const response = await api.get<PaginatedResponse<AttendanceRecord>>('/attendance/history/', {
+    params: { month, year, student, status, search, page },
     signal,
   })
-  reportCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, value: response.data })
   return response.data
 }
 
 export async function downloadAttendanceExport({
-  batch,
   month,
+  year,
+  student,
   signal,
-}: AttendanceFilters): Promise<Blob> {
+}: AttendanceFilters = {}): Promise<Blob> {
   const response = await api.get<Blob>('/attendance/export/', {
-    params: { batch, month },
+    params: { month, year, student },
     responseType: 'blob',
     signal,
   })
