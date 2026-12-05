@@ -1,6 +1,7 @@
 from django.db import models
 from django.db.models import F, Q
 from django.core.validators import MinValueValidator
+from students.models import Student
 
 
 class Batch(models.Model):
@@ -22,6 +23,11 @@ class Batch(models.Model):
     end_date = models.DateField()
 
     max_students = models.PositiveIntegerField(default=30, validators=[MinValueValidator(1)])
+    students = models.ManyToManyField(
+        Student,
+        blank=True,
+        related_name="batches",
+    )
 
     status = models.CharField(
         max_length=20,
@@ -41,5 +47,5 @@ class Batch(models.Model):
             ),
         ]
 
-    def _str_(self):
+    def __str__(self):
         return f"{self.name} ({self.batch_code})"

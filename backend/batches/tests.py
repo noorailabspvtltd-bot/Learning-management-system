@@ -1,9 +1,11 @@
 from django.db import IntegrityError, transaction
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from .models import Batch
+from students.models import Student
 
 
 User = get_user_model()
@@ -66,6 +68,21 @@ class BatchPermissionTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 0)
+
+    def test_trainer_can_read_batches_but_cannot_manage_them(self):
+        trainer_group, _ = Group.objects.get_or_create(name="TRAINER")
+        trainer = User.objects.create_user(
+            username="batch-trainer",
+            password="test-password",
+        )
+        trainer.groups.add(trainer_group)
+        self.client.force_authenticate(trainer)
+
+        self.assertEqual(self.client.get("/api/batches/").status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.post("/api/batches/", {}).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
 
 
 class BatchCrudAndValidationTests(APITestCase):
@@ -197,6 +214,37 @@ class BatchCrudAndValidationTests(APITestCase):
         self.assertEqual(
             over_limit.data["max_students"][0],
             "Capacity cannot exceed 500 students.",
+        )
+
+    def test_batch_roster_is_saved_and_cannot_exceed_capacity(self):
+        first_student = Student.objects.create(
+            first_name="First",
+            last_name="Student",
+            email="first-roster@example.com",
+        )
+        second_student = Student.objects.create(
+            first_name="Second",
+            last_name="Student",
+            email="second-roster@example.com",
+        )
+        payload = {
+            **self.payload,
+            "max_students": 1,
+            "students": [first_student.pk],
+        }
+        created = self.client.post("/api/batches/", payload, format="json")
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["students"], [first_student.pk])
+
+        rejected = self.client.patch(
+            f"/api/batches/{created.data['id']}/",
+            {"students": [first_student.pk, second_student.pk]},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            list(Batch.objects.get(pk=created.data["id"]).students.values_list("id", flat=True)),
+            [first_student.pk],
         )
 
     def test_allowed_statuses_are_saved_and_returned_in_batch_list(self):
