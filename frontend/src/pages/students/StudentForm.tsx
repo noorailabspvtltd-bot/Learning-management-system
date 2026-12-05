@@ -45,7 +45,6 @@ export default function StudentForm() {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    setLoading(true);
     getStudent(id)
       .then((response) => {
         if (!cancelled) setForm(response.data);

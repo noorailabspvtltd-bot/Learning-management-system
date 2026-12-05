@@ -126,7 +126,7 @@ export default function Attendance() {
           {exporting ? "Exporting…" : "Export"}
         </button>
       </div>
-      {exportError && <p role="alert" className="mb-3 text-sm font-medium text-red-600">{exportError}</p>}
+      {exportError && <p role="alert" aria-live="polite" className="mb-3 text-sm font-medium text-red-600">{exportError}</p>}
 
       {/* Summary Cards */}
       <div className="mb-8 grid grid-cols-1 items-center gap-5 sm:grid-cols-2 xl:grid-cols-4">

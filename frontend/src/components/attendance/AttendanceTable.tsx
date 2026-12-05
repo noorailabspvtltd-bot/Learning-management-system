@@ -17,9 +17,9 @@ export default function AttendanceTable({ students, loading, error }: Attendance
           ))}
         </div>
       )}
-      {error && <p role="alert" className="p-6 text-sm font-medium text-red-600">{error}</p>}
+      {error && <p role="alert" aria-live="polite" className="p-6 text-sm font-medium text-red-600">{error}</p>}
       {!loading && !error && students.length === 0 && (
-        <p className="p-6 text-sm font-medium text-[#625a7b]">
+        <p role="status" aria-live="polite" className="p-6 text-sm font-medium text-[#625a7b]">
           Attendance records not available for selected month.
         </p>
       )}
