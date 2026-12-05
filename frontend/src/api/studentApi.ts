@@ -1,9 +1,5 @@
-import axios from "axios";
 import type { Student, Paginated } from "../types/student";
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000/api",
-});
+import { api } from "./api";
 
 export const getStudents = (page = 1, search = "") =>
   api.get<Paginated<Student>>("/students/", { params: { page, search } });
