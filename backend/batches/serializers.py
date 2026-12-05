@@ -1,17 +1,11 @@
 from rest_framework import serializers
 from .models import Batch
-from students.models import Student
 
 
 MAX_BATCH_STUDENTS = 500
 
 
 class BatchSerializer(serializers.ModelSerializer):
-    students = serializers.PrimaryKeyRelatedField(
-        many=True,
-        queryset=Student.objects.filter(is_active=True),
-        required=False,
-    )
     max_students = serializers.IntegerField(
         min_value=1,
         max_value=MAX_BATCH_STUDENTS,
@@ -46,20 +40,6 @@ class BatchSerializer(serializers.ModelSerializer):
         if start_date is not None and end_date is not None and end_date < start_date:
             raise serializers.ValidationError(
                 {"end_date": "End date must be on or after the start date."}
-            )
-
-        students = attrs.get("students")
-        if students is None and self.instance is not None:
-            student_count = self.instance.students.count()
-        else:
-            student_count = len(students or [])
-        max_students = attrs.get(
-            "max_students",
-            self.instance.max_students if self.instance is not None else 30,
-        )
-        if student_count > max_students:
-            raise serializers.ValidationError(
-                {"students": "Batch roster cannot exceed its student capacity."}
             )
 
         if self.instance is not None and "status" in attrs:

@@ -5,5 +5,5 @@ from .models import Student
 class StudentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
-        exclude = ("user",)
+        fields = "__all__"
         

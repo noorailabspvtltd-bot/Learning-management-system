@@ -1,23 +1,16 @@
 from rest_framework import viewsets
 from rest_framework.authentication import SessionAuthentication
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.response import Response
 from rest_framework import status
 from .models import Batch
 from .serializers import BatchSerializer
-from .permissions import IsStaffOrTrainerReadOnly, IsStaffOrSuperuser
+from .permissions import IsStaffOrSuperuser
 
 
 class BatchViewSet(viewsets.ModelViewSet):
     queryset = Batch.objects.all().order_by("id")
     serializer_class = BatchSerializer
-    authentication_classes = [SessionAuthentication, JWTAuthentication]
-
-    def get_permissions(self):
-        if self.request.method in ("GET", "HEAD", "OPTIONS"):
-            return [IsStaffOrTrainerReadOnly()]
-        return [IsStaffOrSuperuser()]
-
+    authentication_classes = [SessionAuthentication]
     permission_classes = [IsStaffOrSuperuser]
 
     def destroy(self, request, *args, **kwargs):
