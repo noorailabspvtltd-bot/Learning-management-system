@@ -21,9 +21,6 @@ export default function StudentList() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
-    setHasNext(false);
     getStudents(page, search)
       .then((res) => {
         if (cancelled) return;
@@ -121,6 +118,9 @@ export default function StudentList() {
             placeholder="Search by name or email..."
             value={search}
             onChange={(event) => {
+              setLoading(true);
+              setError("");
+              setHasNext(false);
               setPage(1);
               setSearch(event.target.value);
             }}
@@ -240,6 +240,8 @@ export default function StudentList() {
           disabled={page === 1}
           onClick={() => {
             setLoading(true);
+            setError("");
+            setHasNext(false);
             setPage(page - 1);
           }}
           className="rounded-lg border border-[#dfe6f5] bg-white px-3.5 py-2 font-medium shadow-sm transition hover:bg-[#eef4ff] disabled:cursor-not-allowed disabled:opacity-40"
@@ -251,6 +253,8 @@ export default function StudentList() {
           disabled={!hasNext}
           onClick={() => {
             setLoading(true);
+            setError("");
+            setHasNext(false);
             setPage(page + 1);
           }}
           className="rounded-lg border border-[#dfe6f5] bg-white px-3.5 py-2 font-medium shadow-sm transition hover:bg-[#eef4ff] disabled:cursor-not-allowed disabled:opacity-40"
