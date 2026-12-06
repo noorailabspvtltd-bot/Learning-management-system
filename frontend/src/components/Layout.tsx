@@ -1,34 +1,16 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import {
-  LayoutDashboard,
-  BookOpen,
-  Video,
-  Users,
-  ClipboardList,
-  BarChart3,
   CheckSquare,
   CalendarDays,
-  PieChart,
-  Folder,
-  Megaphone,
   Search,
   Bell,
   ChevronDown,
 } from "lucide-react";
 
 const navItems = [
-  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { label: "My Batches", path: "/batches", icon: BookOpen },
-  { label: "Live Classes", path: "/live-classes", icon: Video },
-  { label: "Students", path: "/students", icon: Users },
-  { label: "Assignments", path: "/assignments", icon: ClipboardList },
-  { label: "Assessments", path: "/assessments", icon: BarChart3 },
   { label: "Attendance", path: "/attendance", icon: CheckSquare },
   { label: "My Attendance", path: "/attendance/student", icon: CalendarDays },
-  { label: "Reports", path: "/reports", icon: PieChart },
-  { label: "Resources", path: "/resources", icon: Folder },
-  { label: "Announcements", path: "/announcements", icon: Megaphone },
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -77,7 +59,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             />
             <input
               className="h-12 w-full rounded-xl border border-[#e8e1f6] bg-[#fbfaff] pl-11 pr-4 text-[14px] text-[#302c40] shadow-[0_2px_10px_rgba(79,57,125,0.05)] outline-none transition placeholder:text-[#89839a] focus:border-purple-300 focus:ring-4 focus:ring-purple-100"
-              placeholder="Search students, batches, assignments..."
+              placeholder="Search attendance..."
             />
           </div>
           <div className="ml-6 flex items-center gap-5">

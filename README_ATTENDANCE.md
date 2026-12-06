@@ -8,8 +8,8 @@ The repository contains one Django project and one React application. Trainer at
 backend/
   config/       Django project
   attendance/   Trainer and student attendance APIs
-  students/     Existing student model and APIs
-  batches/      Existing batch model and APIs
+  students/     Existing student model used by attendance
+  batches/      Existing batch model and APIs used by attendance
 frontend/
   src/pages/attendance/  Trainer and student attendance pages
 ```
@@ -27,13 +27,12 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Create students, batches, sessions, and attendance using the existing APIs or Django admin. To allow student portal access, link a Django user to a `Student` by creating a `StudentPortalProfile` in Django admin. Each profile has a unique student number and exactly one user/student link.
+Create batches, sessions, and attendance using the existing APIs or Django admin. Student records are provided by the existing `Student` model. To allow student portal access, link a Django user to a `Student` by creating a `StudentPortalProfile` in Django admin. Each profile has a unique student number and exactly one user/student link.
 
 ### Trainer APIs
 
-Existing API paths remain available, including:
+Attendance API paths include:
 
-- `/api/students/`
 - `/api/batches/`
 - `/api/attendance/dashboard`
 - `/api/attendance/report`

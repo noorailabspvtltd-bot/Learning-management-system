@@ -24,3 +24,10 @@ export interface AttendanceReportRow {
   previous_percentage: number | null;
   trend: number | null;
 }
+
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}

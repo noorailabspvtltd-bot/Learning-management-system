@@ -1,5 +1,9 @@
-import type { AttendanceDashboard, AttendanceReportRow, BatchOption } from "../types/attendance";
-import type { Paginated } from "../types/student";
+import type {
+  AttendanceDashboard,
+  AttendanceReportRow,
+  BatchOption,
+  Paginated,
+} from "../types/attendance";
 import { api } from "./api";
 
 const responseCache = new Map<string, { expires: number; value: unknown }>();
