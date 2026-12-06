@@ -24,10 +24,10 @@ export function DashboardLayout() {
       )}
       <aside className={`sidebar${sidebarOpen ? ' sidebar-open' : ''}`}>
         <Link className="brand" to="/batches" aria-label="Noor AI Labs home">
-          <span className="brand-mark"><Icon name="sparkle" size={21} /></span>
+          <img className="brand-logo" src="/noor-labs.png" alt="Noor AI Labs logo" />
           <span className="brand-copy">
             <strong>Noor AI Labs</strong>
-            <small>Learning platform</small>
+            <small>LMS - Trainer</small>
           </span>
         </Link>
 
@@ -97,6 +97,10 @@ export function DashboardLayout() {
         </header>
         <main className="page-content">
           <Outlet />
+          <footer className="page-footer">
+            <span>© {new Date().getFullYear()} NoorAI Labs Pvt. Ltd.</span>
+            <span>Made for better learning <span className="footer-heart">♥</span></span>
+          </footer>
         </main>
       </div>
     </div>

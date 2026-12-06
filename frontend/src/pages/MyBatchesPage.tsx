@@ -109,7 +109,7 @@ export function MyBatchesPage() {
           <p>View, create, and delete learning batches.</p>
         </div>
         <button type="button" className="button button-primary create-button" onClick={() => setModalOpen(true)}>
-          <Icon name="plus" size={18} /> Create batch
+          <Icon name="plus" size={18} /> Create Batch
         </button>
       </section>
 
@@ -139,8 +139,6 @@ export function MyBatchesPage() {
           />
         )}
       </section>
-
-      <footer className="page-footer"><span>© 2025 Noor AI Labs</span><span>Made for better learning <span className="footer-heart">♥</span></span></footer>
 
       {notice && <div className="toast" role="status"><Icon name="check" size={17} />{notice}</div>}
       {modalOpen && <CreateBatchModal onClose={() => setModalOpen(false)} onSubmit={handleCreate} />}
