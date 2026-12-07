@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronDown,
 } from "lucide-react";
+import logo from "../assets/logo.jpeg";
 
 const navItems = [
   { label: "Attendance", path: "/attendance", icon: CheckSquare },
@@ -18,9 +19,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen bg-[#faf9fe] text-[#211e31]">
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 overflow-y-auto border-r border-[#efebf5] bg-white px-4 py-5 md:block">
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600 text-lg font-bold text-white shadow-[0_4px_12px_rgba(126,34,206,0.18)]">
-            N
-          </div>
+          <img
+            src={logo}
+            alt="Noor AI Labs logo"
+            className="h-10 w-10 shrink-0 rounded-xl object-contain"
+          />
           <div>
             <p className="text-[17px] font-bold leading-tight tracking-[-0.02em] text-[#171525]">Noor AI Labs</p>
             <p className="mt-0.5 text-[13px] font-medium text-[#77728a]">LMS - Trainer</p>
