@@ -1,12 +1,10 @@
 import { ArrowLeft, Download, UploadCloud } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Layout from "../../components/Layout";
-import {
-  mockAssignments,
-  mockStudents,
-  submitMockAssignment,
-} from "../../mock/assignmentMock";
+import { getAssignments, submitAssignment } from "../../api/assignmentApi";
+import { getStudents } from "../../api/studentApi";
+import type { Student } from "../../types/student";
 import type { Assignment } from "../../types/assignment";
 
 function formatDate(iso: string) {
@@ -29,21 +27,34 @@ function getStudentSubmission(assignment: Assignment, studentId: number) {
 }
 
 export default function StudentAssignments() {
-  const [studentId, setStudentId] = useState(mockStudents[0]?.id ?? 0);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [studentId, setStudentId] = useState(0);
   const [selectedFiles, setSelectedFiles] = useState<Record<number, File>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
-  const [, setRefresh] = useState(0);
-  const student = mockStudents.find((item) => item.id === studentId);
+  const [loadError, setLoadError] = useState("");
+  const student = students.find((item) => item.id === studentId);
   const now = Date.now();
 
-  const assignments = mockAssignments.filter(
+  useEffect(() => {
+    Promise.all([getStudents(1, ""), getAssignments()])
+      .then(([studentResponse, assignmentResponse]) => {
+        const studentRows = studentResponse.data.results;
+        setStudents(studentRows);
+        setAssignments(assignmentResponse.data.results);
+        if (studentRows[0]?.id) setStudentId(studentRows[0].id);
+      })
+      .catch(() => setLoadError("Could not load assignment data."));
+  }, []);
+
+  const visibleAssignments = assignments.filter(
     (assignment) =>
       student &&
-      assignment.batches.includes(student.batch) &&
+      assignment.batches.includes(student.batch ?? "") &&
       assignment.status === "published",
   );
 
-  const handleSubmit = (assignment: Assignment) => {
+  const handleSubmit = async (assignment: Assignment) => {
     if (!student) return;
     const file = selectedFiles[assignment.id];
     if (!file) {
@@ -55,7 +66,9 @@ export default function StudentAssignments() {
     }
 
     try {
-      submitMockAssignment(assignment.id, student, file);
+      await submitAssignment(assignment.id, student.id as number, file);
+      const refreshed = await getAssignments();
+      setAssignments(refreshed.data.results);
       setSelectedFiles((current) => {
         const next = { ...current };
         delete next[assignment.id];
@@ -66,7 +79,6 @@ export default function StudentAssignments() {
         delete next[assignment.id];
         return next;
       });
-      setRefresh((current) => current + 1);
     } catch (error) {
       setErrors((current) => ({
         ...current,
@@ -109,14 +121,14 @@ export default function StudentAssignments() {
           onChange={(event) => setStudentId(Number(event.target.value))}
           className="mt-2 h-11 w-full rounded-xl border border-[#e6e0f5] bg-white px-3 text-sm text-[#302b42] outline-none focus:border-purple-300 focus:ring-4 focus:ring-purple-100"
         >
-          {mockStudents.map((item) => (
+          {students.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.name} — {item.batch}
+              {item.first_name} {item.last_name} — {item.batch}
             </option>
           ))}
         </select>
         <p className="mt-2 text-xs text-[#777184]">
-          The selector represents the signed-in student while this module uses mock data.
+          Demo student selector; data is loaded from the LMS backend.
         </p>
       </div>
 
@@ -126,7 +138,13 @@ export default function StudentAssignments() {
         </p>
       )}
 
-      {student && assignments.length === 0 && (
+      {loadError && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+          {loadError}
+        </p>
+      )}
+
+      {student && visibleAssignments.length === 0 && (
         <div className="rounded-2xl bg-white p-8 text-center shadow-[0_2px_9px_rgba(65,47,105,0.07)]">
           <p className="font-semibold text-[#35304a]">No assignments yet</p>
           <p className="mt-1 text-sm text-[#6c6680]">
@@ -137,8 +155,11 @@ export default function StudentAssignments() {
 
       <div className="grid gap-4">
         {student &&
-          assignments.map((assignment) => {
-            const submission = getStudentSubmission(assignment, student.id);
+          visibleAssignments.map((assignment) => {
+            const submission =
+              student.id === undefined
+                ? undefined
+                : getStudentSubmission(assignment, student.id);
             const isUpcoming =
               new Date(assignment.posting_date).getTime() > now;
             const isPastDue = new Date(assignment.due_date).getTime() < now;
@@ -299,7 +320,7 @@ export default function StudentAssignments() {
                           </p>
                         )}
                         <p className="mt-2 text-xs text-[#777184]">
-                          Uploaded files stay in this browser session and are not sent to a server.
+                          The selected file is uploaded securely to the LMS server.
                         </p>
                       </div>
                     ) : (

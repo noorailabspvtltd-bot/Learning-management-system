@@ -1,12 +1,61 @@
 @import "tailwindcss";
 
+:root {
+  --noor-blue: #2468f2;
+  --noor-purple: #8a20e8;
+  --noor-gradient: linear-gradient(135deg, #2468f2 0%, #5b45ef 55%, #8a20e8 100%);
+  --noor-soft: #f2f5ff;
+}
+
 body {
-  background-color: #f8f7fc;
+  background-color: #f7f8fc;
+}
+
+.bg-purple-600,
+.bg-purple-700 {
+  background: var(--noor-gradient);
+}
+
+.hover\:bg-purple-700:hover {
+  background: linear-gradient(135deg, #1d5de0 0%, #7a18d6 100%);
+}
+
+.hover\:bg-purple-100:hover,
+.hover\:bg-purple-50:hover,
+.bg-purple-50,
+.bg-purple-100 {
+  background: var(--noor-soft);
+}
+
+.text-purple-700,
+.text-purple-800,
+.text-purple-900 {
+  color: #5a42e8;
+}
+
+.hover\:text-purple-700:hover,
+.hover\:text-purple-900:hover,
+.hover\:text-purple-800:hover {
+  color: #7a18d6;
+}
+
+.border-purple-300,
+.focus\:border-purple-300:focus {
+  border-color: #7774ef;
+}
+
+.focus\:ring-purple-100:focus,
+.focus\:ring-purple-200:focus {
+  --tw-ring-color: rgb(91 69 239 / 18%);
+}
+
+.accent-purple-600 {
+  accent-color: var(--noor-blue);
 }
 
 .student-form-card {
   overflow: hidden;
-  border: 1px solid #ece6f5;
+  border: 1px solid #e7eafa;
   border-radius: 22px;
   background: #fff;
   box-shadow: 0 16px 45px rgb(57 44 89 / 8%);
@@ -16,8 +65,8 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid #eee8f7;
-  background: linear-gradient(100deg, #f4edff 0%, #faf8ff 55%, #f7f4fd 100%);
+  border-bottom: 1px solid #e6e9f7;
+  background: linear-gradient(100deg, #edf3ff 0%, #f8faff 55%, #f5efff 100%);
   padding: 20px 32px;
 }
 
@@ -69,8 +118,8 @@ body {
 }
 
 .student-form-input:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 4px #ede9fe;
+  border-color: #7774ef;
+  box-shadow: 0 0 0 4px rgb(91 69 239 / 14%);
 }
 
 .student-form-input.with-icon {
@@ -156,10 +205,10 @@ textarea.student-form-input {
 }
 
 .student-form-button.primary {
-  border-color: #6d28d9;
-  background: #6d28d9;
+  border-color: transparent;
+  background: var(--noor-gradient);
   color: #fff;
-  box-shadow: 0 5px 14px rgb(109 40 217 / 20%);
+  box-shadow: 0 5px 14px rgb(91 69 239 / 20%);
 }
 
 .student-form-button.primary:hover {

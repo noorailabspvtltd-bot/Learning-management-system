@@ -1,13 +1,12 @@
 import { ClipboardCheck, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Layout from "../../components/Layout";
 import {
-  closeMockAssignment,
-  deleteMockAssignment,
-  mockAssignments,
-  mockBatches,
-} from "../../mock/assignmentMock";
+  closeAssignment,
+  deleteAssignment,
+  getAssignments,
+} from "../../api/assignmentApi";
 import type { Assignment, AssignmentStatus } from "../../types/assignment";
 
 const statusStyles: Record<AssignmentStatus, string> = {
@@ -30,10 +29,20 @@ function formatDate(iso: string) {
 }
 
 export default function AssignmentList() {
-  const [assignments, setAssignments] = useState<Assignment[]>([...mockAssignments]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [search, setSearch] = useState("");
   const [batch, setBatch] = useState("All Batches");
   const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    getAssignments()
+      .then((response) => setAssignments(response.data.results))
+      .catch(() => setActionError("Could not load assignments from the server."))
+  }, []);
+
+  const batches = Array.from(
+    new Set(assignments.flatMap((assignment) => assignment.batches)),
+  );
 
   const visible = assignments.filter((assignment) => {
     const matchesBatch =
@@ -47,17 +56,23 @@ export default function AssignmentList() {
     return matchesBatch && matchesSearch;
   });
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (!confirm("Delete this assignment and its submissions?")) return;
-    deleteMockAssignment(id);
-    setAssignments([...mockAssignments]);
+    try {
+      await deleteAssignment(id);
+      setAssignments((current) => current.filter((item) => item.id !== id));
+    } catch {
+      setActionError("Could not delete assignment.");
+    }
   };
 
-  const handleClose = (id: number) => {
+  const handleClose = async (id: number) => {
     setActionError("");
     try {
-      closeMockAssignment(id);
-      setAssignments([...mockAssignments]);
+      const response = await closeAssignment(id);
+      setAssignments((current) =>
+        current.map((item) => (item.id === id ? response.data : item)),
+      );
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not close assignment.",
@@ -94,7 +109,7 @@ export default function AssignmentList() {
             className="h-11 w-full rounded-xl border border-[#e6e0f5] bg-white px-4 text-sm font-semibold text-[#35304a] outline-none focus:border-purple-300 focus:ring-4 focus:ring-purple-100 sm:w-auto"
           >
             <option>All Batches</option>
-            {mockBatches.map((name) => (
+            {batches.map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>

@@ -1,11 +1,9 @@
 import { ArrowLeft, Download, Save } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Layout from "../../components/Layout";
-import {
-  gradeMockSubmission,
-  mockAssignments,
-} from "../../mock/assignmentMock";
+import { getAssignment, gradeSubmission } from "../../api/assignmentApi";
+import type { Assignment } from "../../types/assignment";
 
 function formatDate(iso: string) {
   const date = new Date(iso);
@@ -23,30 +21,30 @@ function formatDate(iso: string) {
 export default function AssignmentSubmissions() {
   const { id } = useParams();
   const assignmentId = Number(id);
-  const assignment = mockAssignments.find(
-    (item) => item.id === assignmentId,
-  );
-  const [marks, setMarks] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      (assignment?.submissions ?? []).map((submission) => [
-        submission.id,
-        submission.marks === null ? "" : String(submission.marks),
-      ]),
-    ),
-  );
-  const [feedback, setFeedback] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      (assignment?.submissions ?? []).map((submission) => [
-        submission.id,
-        submission.feedback,
-      ]),
-    ),
-  );
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [marks, setMarks] = useState<Record<number, string>>({});
+  const [feedback, setFeedback] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [savedIds, setSavedIds] = useState<number[]>([]);
-  const [, setRefresh] = useState(0);
+  const [loadError, setLoadError] = useState("");
 
-  if (!assignment) {
+  useEffect(() => {
+    getAssignment(assignmentId)
+      .then(({ data }) => {
+        setAssignment(data);
+        setMarks(Object.fromEntries(data.submissions.map((submission) => [
+          submission.id,
+          submission.marks === null ? "" : String(submission.marks),
+        ])));
+        setFeedback(Object.fromEntries(data.submissions.map((submission) => [
+          submission.id,
+          submission.feedback,
+        ])));
+      })
+      .catch(() => setLoadError("Could not load submissions."));
+  }, [assignmentId]);
+
+  if (!assignment && loadError) {
     return (
       <Layout>
         <p role="alert" className="text-sm text-red-600">
@@ -61,8 +59,9 @@ export default function AssignmentSubmissions() {
       </Layout>
     );
   }
+  if (!assignment) return <Layout><p className="text-sm text-[#6c6680]">Loading submissions...</p></Layout>;
 
-  const handleGrade = (submissionId: number) => {
+  const handleGrade = async (submissionId: number) => {
     const markValue = marks[submissionId] ?? "";
     if (markValue.trim() === "") {
       setErrors((current) => ({
@@ -73,7 +72,7 @@ export default function AssignmentSubmissions() {
     }
 
     try {
-      gradeMockSubmission(
+      const response = await gradeSubmission(
         assignment.id,
         submissionId,
         Number(markValue),
@@ -87,7 +86,14 @@ export default function AssignmentSubmissions() {
       setSavedIds((current) =>
         current.includes(submissionId) ? current : [...current, submissionId],
       );
-      setRefresh((current) => current + 1);
+      setAssignment((current) => current
+        ? {
+            ...current,
+            submissions: current.submissions.map((item) =>
+              item.id === submissionId ? response.data : item,
+            ),
+          }
+        : current);
     } catch (error) {
       setErrors((current) => ({
         ...current,

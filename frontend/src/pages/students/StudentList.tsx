@@ -22,6 +22,9 @@ export default function StudentList() {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError("");
+    setHasNext(false);
     getStudents(page, search)
       .then((res) => {
         if (cancelled) return;
@@ -30,7 +33,9 @@ export default function StudentList() {
         setError("");
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load students");
+        if (cancelled) return;
+        setStudents([]);
+        setError("Could not load students. Check that the backend is running, then try again.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -70,6 +75,7 @@ export default function StudentList() {
         ["Date of birth", (student) => student.date_of_birth],
         ["Gender", (student) => student.gender],
         ["Address", (student) => student.address],
+        ["Batch", (student) => student.batch],
         ["Status", (student) => student.is_active ? "Active" : "Inactive"],
       ];
       const escapeCell = (value: string | number | boolean | null) =>
@@ -123,7 +129,6 @@ export default function StudentList() {
             placeholder="Search by name or email..."
             value={search}
             onChange={(event) => {
-              setLoading(true);
               setPage(1);
               setSearch(event.target.value);
             }}
@@ -159,7 +164,7 @@ export default function StudentList() {
           <p className="p-6 text-sm text-[#6c6680]">No students found.</p>
         )}
 
-        {!error && students.length > 0 && (
+        {!loading && !error && students.length > 0 && (
           <table className="w-full min-w-[920px] border-separate border-spacing-y-2 text-left">
             <thead className="text-[13px] font-semibold text-[#51496b]">
               <tr>

@@ -44,9 +44,11 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
     <div className="flex min-h-screen bg-[#faf9fe] text-[#211e31]">
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 overflow-y-auto border-r border-[#efebf5] bg-white px-4 py-5 md:block">
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600 text-lg font-bold text-white shadow-[0_4px_12px_rgba(126,34,206,0.18)]">
-            N
-          </div>
+          <img
+            src="/noorai-labs-logo.png"
+            alt="Noor AI Labs"
+            className="h-12 w-12 rounded-full object-contain"
+          />
           <div>
             <p className="text-[17px] font-bold leading-tight tracking-[-0.02em] text-[#171525]">Noor AI Labs</p>
             <p className="mt-0.5 text-[13px] font-medium text-[#77728a]">
@@ -64,7 +66,7 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
                     isActive
-                      ? "bg-[#e9d5ff] text-[#5b168d] font-semibold shadow-[inset_3px_0_0_#7e22ce]"
+                      ? "bg-[#edf1ff] text-[#4e56bd] font-semibold shadow-[inset_3px_0_0_#2468f2]"
                       : "text-[#596174] hover:bg-[#f8f6fc] hover:text-[#29253c]"
                   }`
                 }

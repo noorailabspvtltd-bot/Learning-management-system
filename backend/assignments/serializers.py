@@ -1,0 +1,83 @@
+from rest_framework import serializers
+
+from .models import Assignment, AssignmentAttachment, AssignmentSubmission
+
+
+class AssignmentAttachmentSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AssignmentAttachment
+        fields = ["id", "name", "url"]
+
+    def get_url(self, obj):
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.file.url) if request else obj.file.url
+
+
+class AssignmentSubmissionSerializer(serializers.ModelSerializer):
+    studentId = serializers.IntegerField(source="student.id", read_only=True)
+    studentName = serializers.SerializerMethodField()
+    batch = serializers.CharField(source="student.batch", read_only=True)
+    fileName = serializers.SerializerMethodField()
+    fileUrl = serializers.SerializerMethodField()
+    submittedAt = serializers.DateTimeField(source="submitted_at", read_only=True)
+
+    class Meta:
+        model = AssignmentSubmission
+        fields = [
+            "id",
+            "studentId",
+            "studentName",
+            "batch",
+            "fileName",
+            "fileUrl",
+            "submittedAt",
+            "status",
+            "marks",
+            "feedback",
+        ]
+
+    def get_studentName(self, obj):
+        return f"{obj.student.first_name} {obj.student.last_name}".strip()
+
+    def get_fileName(self, obj):
+        return obj.file.name.rsplit("/", 1)[-1]
+
+    def get_fileUrl(self, obj):
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.file.url) if request else obj.file.url
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    attachments = AssignmentAttachmentSerializer(many=True, read_only=True)
+    submissions = AssignmentSubmissionSerializer(many=True, read_only=True)
+    posting_date = serializers.DateTimeField()
+    due_date = serializers.DateTimeField()
+
+    class Meta:
+        model = Assignment
+        fields = [
+            "id",
+            "title",
+            "description",
+            "instructions",
+            "course",
+            "batches",
+            "posting_date",
+            "due_date",
+            "max_marks",
+            "status",
+            "attachments",
+            "total_students",
+            "submissions",
+        ]
+        read_only_fields = ["id", "submissions", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        if attrs.get("due_date") and attrs.get("posting_date"):
+            if attrs["due_date"] <= attrs["posting_date"]:
+                raise serializers.ValidationError(
+                    {"due_date": "The due date must be after the posting date."}
+                )
+        return attrs

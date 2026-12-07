@@ -6,6 +6,7 @@ import AssignmentList from "./pages/assignments/AssignmentList";
 import AssignmentForm from "./pages/assignments/AssignmentForm";
 import AssignmentSubmissions from "./pages/assignments/AssignmentSubmissions";
 import StudentAssignments from "./pages/assignments/StudentAssignments";
+import AssessmentList from "./pages/assessments/AssessmentList";
 
 export default function App() {
   return (
@@ -23,7 +24,9 @@ export default function App() {
           element={<AssignmentSubmissions />}
         />
         <Route path="/student/assignments" element={<StudentAssignments />} />
+        <Route path="/assessments" element={<AssessmentList />} />
         <Route path="/students/:id/edit" element={<StudentForm />} />
+        <Route path="*" element={<Navigate to="/students" replace />} />
       </Routes>
     </BrowserRouter>
   );

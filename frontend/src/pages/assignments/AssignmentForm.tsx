@@ -1,13 +1,16 @@
 import { ArrowLeft, Paperclip, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Layout from "../../components/Layout";
 import {
-  mockAssignments,
+  createAssignment,
+  getAssignment,
+  updateAssignment,
+} from "../../api/assignmentApi";
+import {
   mockBatches,
   mockCourses,
-  saveMockAssignment,
 } from "../../mock/assignmentMock";
 import type {
   AssignmentAttachment,
@@ -29,42 +32,33 @@ export default function AssignmentForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const assignmentId = id ? Number(id) : null;
-  const existing = assignmentId
-    ? mockAssignments.find((assignment) => assignment.id === assignmentId)
-    : undefined;
   const isEdit = Boolean(id);
 
-  const [title, setTitle] = useState(existing?.title ?? "");
-  const [description, setDescription] = useState(existing?.description ?? "");
-  const [instructions, setInstructions] = useState(existing?.instructions ?? "");
-  const [course, setCourse] = useState(existing?.course ?? "");
-  const [batches, setBatches] = useState<string[]>(existing?.batches ?? []);
-  const [postingDate, setPostingDate] = useState(
-    toLocalInput(existing?.posting_date),
-  );
-  const [dueDate, setDueDate] = useState(toLocalInput(existing?.due_date));
-  const [maxMarks, setMaxMarks] = useState(
-    existing ? String(existing.max_marks) : "100",
-  );
-  const [status, setStatus] = useState<AssignmentStatus>(
-    existing?.status ?? "draft",
-  );
-  const [attachments, setAttachments] = useState<AssignmentAttachment[]>(
-    existing?.attachments ?? [],
-  );
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [course, setCourse] = useState("");
+  const [batches, setBatches] = useState<string[]>([]);
+  const [postingDate, setPostingDate] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [maxMarks, setMaxMarks] = useState("100");
+  const [status, setStatus] = useState<AssignmentStatus>("draft");
+  const [attachments, setAttachments] = useState<AssignmentAttachment[]>([]);
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [existingStatus, setExistingStatus] = useState<AssignmentStatus>("draft");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const statusOptions: AssignmentStatus[] =
-    existing?.status === "published"
+    existingStatus === "published"
       ? ["published", "closed"]
-      : existing?.status === "closed"
+      : existingStatus === "closed"
         ? ["closed", "published"]
         : ["draft", "published"];
   const submitLabel = !isEdit
     ? status === "draft"
       ? "Save Draft"
       : "Publish Assignment"
-    : status !== existing?.status
+    : status !== existingStatus
       ? status === "closed"
         ? "Close Assignment"
         : status === "published"
@@ -72,21 +66,24 @@ export default function AssignmentForm() {
           : "Save Draft"
       : "Save Changes";
 
-  if (isEdit && !existing) {
-    return (
-      <Layout>
-        <p role="alert" className="text-sm text-red-600">
-          Assignment not found.
-        </p>
-        <Link
-          to="/assignments"
-          className="mt-3 inline-block text-sm font-semibold text-purple-700"
-        >
-          Back to assignments
-        </Link>
-      </Layout>
-    );
-  }
+  useEffect(() => {
+    if (!assignmentId) return;
+    getAssignment(assignmentId)
+      .then(({ data }) => {
+        setTitle(data.title);
+        setDescription(data.description);
+        setInstructions(data.instructions);
+        setCourse(data.course);
+        setBatches(data.batches);
+        setPostingDate(toLocalInput(data.posting_date));
+        setDueDate(toLocalInput(data.due_date));
+        setMaxMarks(String(data.max_marks));
+        setStatus(data.status);
+        setExistingStatus(data.status);
+        setAttachments(data.attachments);
+      })
+      .catch(() => setFormError("Assignment not found or could not be loaded."));
+  }, [assignmentId]);
 
   const toggleBatch = (name: string) => {
     setBatches((current) =>
@@ -98,6 +95,7 @@ export default function AssignmentForm() {
 
   const addAttachments = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.currentTarget.files ?? []);
+    setNewFiles((current) => [...current, ...files]);
     const newAttachments = files.map((file, index) => ({
       id: `${Date.now()}-${index}`,
       name: file.name,
@@ -111,6 +109,11 @@ export default function AssignmentForm() {
     if (attachment.url.startsWith("blob:")) URL.revokeObjectURL(attachment.url);
     setAttachments((current) =>
       current.filter((item) => item.id !== attachment.id),
+    );
+    setNewFiles((current) =>
+      current.filter((file) => !attachments.some((item) =>
+        item.url.startsWith("blob:") && item.name === file.name,
+      )),
     );
   };
 
@@ -136,13 +139,13 @@ export default function AssignmentForm() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError("");
     if (!validate()) return;
 
     try {
-      saveMockAssignment(assignmentId, {
+      const draft = {
         title: title.trim(),
         description: description.trim(),
         instructions: instructions.trim(),
@@ -153,7 +156,12 @@ export default function AssignmentForm() {
         max_marks: Number(maxMarks),
         status,
         attachments,
-      });
+      };
+      if (assignmentId) {
+        await updateAssignment(assignmentId, draft, newFiles);
+      } else {
+        await createAssignment(draft, newFiles);
+      }
       navigate("/assignments");
     } catch (error) {
       setFormError(

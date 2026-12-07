@@ -28,6 +28,7 @@ const empty: Student = {
   date_of_birth: null,
   gender: "",
   address: "",
+  batch: "",
   is_active: true,
 };
 
@@ -39,6 +40,7 @@ export default function StudentForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState<Student>(empty);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
 
@@ -46,12 +48,18 @@ export default function StudentForm() {
     if (!id) return;
     let cancelled = false;
     setLoading(true);
+    setLoadError("");
     getStudent(id)
       .then((response) => {
         if (!cancelled) setForm(response.data);
       })
-      .catch(() => {
-        if (!cancelled) setError("We couldn’t load this student. Please return to the list and try again.");
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError(
+          axios.isAxiosError(err) && err.response?.status === 404
+            ? "This student could not be found. They may have been removed."
+            : "We couldn’t load this student. Check your connection and try again.",
+        );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -77,7 +85,22 @@ export default function StudentForm() {
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const detail = err.response?.data;
-        setError(typeof detail === "string" ? detail : JSON.stringify(detail ?? "Please review the information and try again."));
+        if (typeof detail === "string") {
+          setError(detail);
+        } else if (detail && typeof detail === "object") {
+          const validationErrors = Object.entries(detail)
+            .flatMap(([field, messages]) => {
+              const label = field.replaceAll("_", " ");
+              const values = Array.isArray(messages) ? messages : [messages];
+              return values.map((message) => `${label}: ${String(message)}`);
+            });
+          setError(
+            validationErrors.join(" ") ||
+              "Please review the information and try again.",
+          );
+        } else {
+          setError("Please review the information and try again.");
+        }
       } else {
         setError("Something went wrong. Please try again.");
       }
@@ -134,6 +157,13 @@ export default function StudentForm() {
           <div className="student-form-content">
             {loading ? (
               <div className="py-12 text-center text-sm font-medium text-[#777187]">Loading student details…</div>
+            ) : loadError ? (
+              <div role="alert" className="flex flex-col items-start gap-4 rounded-xl border border-[#dfe6f5] bg-[#f8faff] p-6 text-sm text-[#514d64]">
+                <p>{loadError}</p>
+                <Link to="/students" className="font-semibold text-[#315fd1] hover:underline">
+                  Return to student list
+                </Link>
+              </div>
             ) : (
               <>
                 {error && (
@@ -253,6 +283,25 @@ export default function StudentForm() {
                         value={form.address}
                         onChange={handleChange}
                       />
+                    </span>
+                  </label>
+
+                  <label className={labelClassName} htmlFor="batch">
+                    Batch
+                    <span className="student-form-control">
+                      <select
+                        id="batch"
+                        className={`${inputClassName} with-select-icon`}
+                        name="batch"
+                        value={form.batch}
+                        onChange={handleChange}
+                      >
+                        <option value="">Select batch</option>
+                        <option value="Python Batch A">Python Batch A</option>
+                        <option value="Python Batch B">Python Batch B</option>
+                        <option value="Web Development Batch">Web Development Batch</option>
+                      </select>
+                      <ChevronDown aria-hidden="true" size={16} className="student-form-select-icon" />
                     </span>
                   </label>
 
