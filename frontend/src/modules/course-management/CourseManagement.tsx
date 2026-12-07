@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./CourseManagement.css";
-import noorLogo from "../../assets/noor ai logo.jpeg";
+import noorLogo from "../../assets/noor-ai-logo.jpeg";
 type Course = {
   id: number;
   title: string;
