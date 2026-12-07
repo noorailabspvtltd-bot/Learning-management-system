@@ -7,7 +7,7 @@ from django.utils import timezone
 class Migration(migrations.Migration):
     dependencies = [
         ("assignments", "0001_initial"),
-        ("students", "0002_student_batch"),
+        ("students", "0001_squashed_0003_remove_student_batch"),
     ]
 
     operations = [
