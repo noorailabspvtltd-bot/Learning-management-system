@@ -8,10 +8,6 @@ import {
   getAssignment,
   updateAssignment,
 } from "../../api/assignmentApi";
-import {
-  mockBatches,
-  mockCourses,
-} from "../../mock/assignmentMock";
 import type {
   AssignmentAttachment,
   AssignmentStatus,
@@ -28,6 +24,13 @@ function toLocalInput(iso: string | undefined) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function parseBatches(value: string) {
+  return value
+    .split(",")
+    .map((batch) => batch.trim())
+    .filter(Boolean);
+}
+
 export default function AssignmentForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -38,7 +41,7 @@ export default function AssignmentForm() {
   const [description, setDescription] = useState("");
   const [instructions, setInstructions] = useState("");
   const [course, setCourse] = useState("");
-  const [batches, setBatches] = useState<string[]>([]);
+  const [batchText, setBatchText] = useState("");
   const [postingDate, setPostingDate] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [maxMarks, setMaxMarks] = useState("100");
@@ -74,7 +77,7 @@ export default function AssignmentForm() {
         setDescription(data.description);
         setInstructions(data.instructions);
         setCourse(data.course);
-        setBatches(data.batches);
+        setBatchText(data.batches.join(", "));
         setPostingDate(toLocalInput(data.posting_date));
         setDueDate(toLocalInput(data.due_date));
         setMaxMarks(String(data.max_marks));
@@ -84,14 +87,6 @@ export default function AssignmentForm() {
       })
       .catch(() => setFormError("Assignment not found or could not be loaded."));
   }, [assignmentId]);
-
-  const toggleBatch = (name: string) => {
-    setBatches((current) =>
-      current.includes(name)
-        ? current.filter((batch) => batch !== name)
-        : [...current, name],
-    );
-  };
 
   const addAttachments = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.currentTarget.files ?? []);
@@ -122,8 +117,10 @@ export default function AssignmentForm() {
     if (!title.trim()) next.title = "Enter an assignment title.";
     if (!description.trim()) next.description = "Enter a short description.";
     if (!instructions.trim()) next.instructions = "Add instructions for students.";
-    if (!course) next.course = "Choose a course.";
-    if (batches.length === 0) next.batches = "Select at least one batch.";
+    if (!course.trim()) next.course = "Enter a course.";
+    if (parseBatches(batchText).length === 0) {
+      next.batches = "Enter at least one batch.";
+    }
     if (!postingDate) next.postingDate = "Choose when this assignment is posted.";
     if (!dueDate) next.dueDate = "Choose a submission deadline.";
     if (postingDate && dueDate && new Date(dueDate) <= new Date(postingDate)) {
@@ -149,8 +146,8 @@ export default function AssignmentForm() {
         title: title.trim(),
         description: description.trim(),
         instructions: instructions.trim(),
-        course,
-        batches,
+        course: course.trim(),
+        batches: parseBatches(batchText),
         posting_date: new Date(postingDate).toISOString(),
         due_date: new Date(dueDate).toISOString(),
         max_marks: Number(maxMarks),
@@ -247,36 +244,34 @@ export default function AssignmentForm() {
             <label htmlFor="assignment-course" className="text-sm font-semibold text-[#35304a]">
               Course
             </label>
-            <select
+            <input
               id="assignment-course"
+              type="text"
               className={inputClass}
+              placeholder="e.g. Python Fundamentals"
               value={course}
               onChange={(event) => setCourse(event.target.value)}
               aria-invalid={Boolean(errors.course)}
-            >
-              <option value="">Select a course</option>
-              {mockCourses.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+            />
             {error("course")}
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#35304a]">Assigned batches</p>
-            <div className="mt-1.5 grid gap-2 rounded-xl border border-[#e6e0f5] p-3">
-              {mockBatches.map((name) => (
-                <label key={name} className="flex items-center gap-2 text-sm text-[#4c485e]">
-                  <input
-                    type="checkbox"
-                    checked={batches.includes(name)}
-                    onChange={() => toggleBatch(name)}
-                    className="h-4 w-4 accent-purple-600"
-                  />
-                  {name}
-                </label>
-              ))}
-            </div>
+            <label htmlFor="assignment-batches" className="text-sm font-semibold text-[#35304a]">
+              Assigned batches
+            </label>
+            <input
+              id="assignment-batches"
+              type="text"
+              className={inputClass}
+              placeholder="e.g. Python Batch A, Python Batch B"
+              value={batchText}
+              onChange={(event) => setBatchText(event.target.value)}
+              aria-invalid={Boolean(errors.batches)}
+            />
+            <p className="mt-1 text-xs text-[#777184]">
+              Enter one or more batch names separated by commas.
+            </p>
             {error("batches")}
           </div>
 

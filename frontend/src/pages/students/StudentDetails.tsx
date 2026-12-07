@@ -27,7 +27,7 @@ export default function StudentDetails() {
       <p><b>Address:</b> {student.address}</p>
       <p><b>Status:</b> {student.is_active ? "Active" : "Inactive"}</p>
       <div className="mt-4 space-x-4">
-        <Link className="text-green-600" to={`/students/${id}/edit`}>Edit</Link>
+        <Link className="text-[#4c3ac0]" to={`/students/${id}/edit`}>Edit</Link>
         <Link className="text-blue-600" to="/students">Back</Link>
       </div>
     </div>

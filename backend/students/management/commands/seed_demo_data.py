@@ -11,14 +11,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         students = [
-            ("Aarav", "Sharma", "aarav.sharma@example.com", "Python Batch A"),
-            ("Mia", "Patel", "mia.patel@example.com", "Python Batch A"),
-            ("Noah", "Khan", "noah.khan@example.com", "Python Batch B"),
-            ("Sara", "Ahmed", "sara.ahmed@example.com", "Python Batch B"),
-            ("Ishaan", "Rao", "ishaan.rao@example.com", "Web Development Batch"),
-            ("Zoya", "Ali", "zoya.ali@example.com", "Web Development Batch"),
+            ("Aarav", "Sharma", "aarav.sharma@example.com"),
+            ("Mia", "Patel", "mia.patel@example.com"),
+            ("Noah", "Khan", "noah.khan@example.com"),
+            ("Sara", "Ahmed", "sara.ahmed@example.com"),
+            ("Ishaan", "Rao", "ishaan.rao@example.com"),
+            ("Zoya", "Ali", "zoya.ali@example.com"),
         ]
-        for first_name, last_name, email, batch in students:
+        for first_name, last_name, email in students:
             Student.objects.update_or_create(
                 email=email,
                 defaults={
@@ -27,7 +27,6 @@ class Command(BaseCommand):
                     "phone": "",
                     "gender": "",
                     "address": "",
-                    "batch": batch,
                     "is_active": True,
                 },
             )

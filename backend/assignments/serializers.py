@@ -19,7 +19,6 @@ class AssignmentAttachmentSerializer(serializers.ModelSerializer):
 class AssignmentSubmissionSerializer(serializers.ModelSerializer):
     studentId = serializers.IntegerField(source="student.id", read_only=True)
     studentName = serializers.SerializerMethodField()
-    batch = serializers.CharField(source="student.batch", read_only=True)
     fileName = serializers.SerializerMethodField()
     fileUrl = serializers.SerializerMethodField()
     submittedAt = serializers.DateTimeField(source="submitted_at", read_only=True)
@@ -30,7 +29,6 @@ class AssignmentSubmissionSerializer(serializers.ModelSerializer):
             "id",
             "studentId",
             "studentName",
-            "batch",
             "fileName",
             "fileUrl",
             "submittedAt",

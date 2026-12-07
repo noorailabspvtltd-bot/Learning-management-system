@@ -9,7 +9,6 @@ class Student(models.Model):
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=10, blank=True)
     address = models.TextField(blank=True)
-    batch = models.CharField(max_length=100, blank=True)
     enrollment_date = models.DateField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -11,7 +11,6 @@ export interface AssignmentSubmission {
   id: number;
   studentId: number;
   studentName: string;
-  batch: string;
   fileName: string;
   fileUrl: string;
   submittedAt: string;

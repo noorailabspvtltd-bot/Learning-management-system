@@ -146,7 +146,7 @@ export default function AssignmentSubmissions() {
                     {submission.studentName}
                   </h2>
                   <p className="mt-1 text-sm text-[#6c6680]">
-                    {submission.batch} · Submitted {formatDate(submission.submittedAt)}
+                    Submitted {formatDate(submission.submittedAt)}
                   </p>
                 </div>
                 <span

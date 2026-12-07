@@ -7,7 +7,6 @@ export interface Student {
   date_of_birth: string | null;
   gender: string;
   address: string;
-  batch: string;
   is_active: boolean;
 }
 

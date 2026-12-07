@@ -71,6 +71,7 @@ DB_USER=postgres
 DB_PASSWORD=your_password
 DB_HOST=localhost
 DB_PORT=5432
+DJANGO_SECRET_KEY=your_generated_secret_key
 ```
 
 Then run:

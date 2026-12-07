@@ -50,7 +50,6 @@ export default function StudentAssignments() {
   const visibleAssignments = assignments.filter(
     (assignment) =>
       student &&
-      assignment.batches.includes(student.batch ?? "") &&
       assignment.status === "published",
   );
 
@@ -96,7 +95,7 @@ export default function StudentAssignments() {
             My Assignments
           </h1>
           <p className="mt-1 text-sm text-[#6c6680]">
-            View work for your batch, submit files, and check your results.
+            View published work, submit files, and check your results.
           </p>
         </div>
         <Link
@@ -123,7 +122,7 @@ export default function StudentAssignments() {
         >
           {students.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.first_name} {item.last_name} — {item.batch}
+              {item.first_name} {item.last_name}
             </option>
           ))}
         </select>
@@ -148,7 +147,7 @@ export default function StudentAssignments() {
         <div className="rounded-2xl bg-white p-8 text-center shadow-[0_2px_9px_rgba(65,47,105,0.07)]">
           <p className="font-semibold text-[#35304a]">No assignments yet</p>
           <p className="mt-1 text-sm text-[#6c6680]">
-            Published assignments for {student.batch} will appear here.
+            Published assignments will appear here.
           </p>
         </div>
       )}
