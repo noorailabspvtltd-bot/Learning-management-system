@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.utils import timezone
 
 from .models import Assignment, AssignmentAttachment, AssignmentSubmission
 
@@ -81,3 +82,17 @@ class AssignmentSerializer(serializers.ModelSerializer):
                     {"due_date": "The due date must be after the posting date."}
                 )
         return attrs
+
+    def validate_due_date(self, value):
+        is_new = self.instance is None
+        changed = not is_new and value != self.instance.due_date
+        if (is_new or changed) and value < timezone.now():
+            raise serializers.ValidationError("Due date cannot be in the past.")
+        return value
+
+    def validate_max_marks(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Maximum marks must be greater than 0."
+            )
+        return value
