@@ -1028,3 +1028,80 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+/* TEAM DESIGN THEME */
+
+:root {
+  --primary: #682be5;
+  --primary-light: #f0eaff;
+  --background: #f8faff;
+  --text: #302b42;
+  --white: #ffffff;
+  --border: #e4e9f7;
+  --muted: #777187;
+  --shadow: 0 16px 45px rgb(45 65 125 / 8%);
+}
+
+/* Sidebar */
+.nav-item:hover,
+.nav-item.active {
+  background: #f0eaff;
+  color: #682be5;
+}
+
+/* Cards and panels */
+.stat-card,
+.course-form {
+  border-radius: 22px;
+  box-shadow: 0 16px 45px rgb(45 65 125 / 8%);
+}
+
+.table-panel {
+  background: #f8faff;
+  border: 1px solid #e4e9f7;
+  border-radius: 16px;
+}
+
+/* Buttons */
+.primary-button,
+.view-course-btn {
+  background: linear-gradient(105deg, #0878f9 0%, #682be5 100%);
+  border: none;
+  color: #ffffff;
+  border-radius: 10px;
+}
+
+.primary-button:hover,
+.view-course-btn:hover {
+  background: linear-gradient(105deg, #066be0 0%, #5720cc 100%);
+}
+
+/* Inputs */
+.course-form > input,
+.course-form > textarea,
+.global-search,
+.table-search,
+.filter-label {
+  border-color: #e1e7f4;
+  border-radius: 12px;
+}
+
+.course-form > input:focus,
+.course-form > textarea:focus,
+.table-search:focus-within {
+  border-color: #668af0;
+  box-shadow: 0 0 0 3px #eaf1ff;
+}
+
+/* Course rows */
+.table-row {
+  border-color: #e4e9f7;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgb(45 65 125 / 5%);
+}
+
+.course-avatar,
+.form-icon,
+.heading-mark {
+  background: #f0eaff;
+  color: #682be5;
+}
