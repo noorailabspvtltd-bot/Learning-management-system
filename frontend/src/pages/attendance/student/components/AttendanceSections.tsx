@@ -20,31 +20,31 @@ function formatMonth(year: number, month: number) {
 }
 
 export function CourseWise({ courses }: { courses: CourseAttendance[] }) {
-  if (!courses.length) return <p className="empty-copy">No batch attendance to show.</p>;
+  if (!courses.length) return <p className="p-6 text-center text-sm text-[#625c73]">No batch attendance to show.</p>;
   return (
-    <div className="table-scroll">
-      <table className="attendance-table">
-        <thead><tr><th>Batch</th><th>Classes</th><th>Present</th><th>Attendance</th></tr></thead>
+    <div className="overflow-x-auto px-3 pb-3">
+      <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+        <thead className="bg-[linear-gradient(100deg,#edf5ff_0%,#f5f3ff_58%,#fbfaff_100%)] text-[#625c73]"><tr><th className="border-b border-[#e4e9f7] px-4 py-3">Batch</th><th className="border-b border-[#e4e9f7] px-4 py-3">Classes</th><th className="border-b border-[#e4e9f7] px-4 py-3">Present</th><th className="border-b border-[#e4e9f7] px-4 py-3">Attendance</th></tr></thead>
         <tbody>
           {courses.map((course, index) => (
-            <tr key={course.id}>
-              <th scope="row">
-                <span className="course-name">
-                  <span className={`course-icon course-icon-${index % 5}`}>{courseIcons[index % courseIcons.length]}</span>
-                  <span><b>{course.name}</b><small>{course.code}</small></span>
+            <tr key={course.id} className="border-b border-[#eef1f8] text-[#625c73] last:border-b-0">
+              <th scope="row" className="px-4 py-3">
+                <span className="flex items-center gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#edf5ff] text-xs font-bold text-[#0878f9]">{courseIcons[index % courseIcons.length]}</span>
+                  <span><b className="text-[#302b42]">{course.name}</b><small className="block text-[#9189a2]">{course.code}</small></span>
                 </span>
               </th>
-              <td>{course.total_classes}</td>
-              <td>{course.present_count}</td>
-              <td>
-                <span className="progress-cell">
-                  <span className="progress-track" role="progressbar"
+              <td className="px-4 py-3">{course.total_classes}</td>
+              <td className="px-4 py-3">{course.present_count}</td>
+              <td className="px-4 py-3">
+                <span className="flex items-center gap-3">
+                  <span className="block h-2.5 w-28 overflow-hidden rounded-full bg-[#edf5ff]" role="progressbar"
                     aria-label={`${course.name} attendance`}
                     aria-valuenow={course.attendance_percentage}
                     aria-valuemin={0} aria-valuemax={100}>
-                    <span style={{ width: `${Math.min(course.attendance_percentage, 100)}%` }} />
+                    <span className="block h-full rounded-full bg-[linear-gradient(105deg,#0878f9,#682be5)]" style={{ width: `${Math.min(course.attendance_percentage, 100)}%` }} />
                   </span>
-                  <b>{course.attendance_percentage}%</b>
+                  <b className="text-[#302b42]">{course.attendance_percentage}%</b>
                 </span>
               </td>
             </tr>
