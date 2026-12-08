@@ -71,7 +71,10 @@ DB_USER=postgres
 DB_PASSWORD=your_password
 DB_HOST=localhost
 DB_PORT=5432
+DJANGO_SECRET_KEY=replace-with-a-generated-secret-key
 ```
+
+Replace the `DJANGO_SECRET_KEY` placeholder with a long, random value that you keep private. Do not commit `backend/.env`.
 
 Then run:
 
