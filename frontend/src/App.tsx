@@ -1,35 +1,28 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+
 import CourseManagement from "./modules/course-management/CourseManagement";
+import StudentList from "./pages/students/StudentList";
+import StudentForm from "./pages/students/StudentForm";
+import StudentDetails from "./pages/students/StudentDetails";
 
 function App() {
-  const [path, setPath] = useState(window.location.pathname);
-
-  useEffect(() => {
-    const handleNavigation = () => {
-      setPath(window.location.pathname);
-    };
-
-    window.addEventListener("popstate", handleNavigation);
-
-    return () => {
-      window.removeEventListener("popstate", handleNavigation);
-    };
-  }, []);
-
-  if (path === "/") {
-    window.history.replaceState({}, "", "/courses");
-    return <CourseManagement />;
-  }
-
-  if (path === "/courses") {
-    return <CourseManagement />;
-  }
-
   return (
-    <main>
-      <h2>Page not found</h2>
-      <a href="/courses">Go to Course Management</a>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/courses" replace />} />
+
+        {/* Course Management */}
+        <Route path="/courses" element={<CourseManagement />} />
+
+        {/* Student Management */}
+        <Route path="/students" element={<StudentList />} />
+        <Route path="/students/new" element={<StudentForm />} />
+        <Route path="/students/:id" element={<StudentDetails />} />
+        <Route path="/students/:id/edit" element={<StudentForm />} />
+
+        <Route path="*" element={<h2>Page not found</h2>} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
