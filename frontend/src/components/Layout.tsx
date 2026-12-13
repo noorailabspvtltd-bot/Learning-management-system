@@ -41,13 +41,13 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
       : navItems;
 
   return (
-    <div className="flex min-h-screen bg-[#faf9fe] text-[#211e31]">
+    <div className="flex min-h-screen bg-[#f8faff] text-[#1d2037]">
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 overflow-y-auto border-r border-[#efebf5] bg-white px-4 py-5 md:block">
         <div className="mb-8 flex items-center gap-3 px-2">
           <img
-            src="/noorai-labs-logo.png"
-            alt="Noor AI Labs"
-            className="h-12 w-12 rounded-full object-contain"
+            src="/noor-ai-mark.png"
+            alt="Noor AI Labs logo"
+            className="h-12 w-12 rounded-xl border border-[#e9edff] bg-white object-cover shadow-[0_3px_12px_rgba(58,77,168,0.12)]"
           />
           <div>
             <p className="text-[17px] font-bold leading-tight tracking-[-0.02em] text-[#171525]">Noor AI Labs</p>
@@ -66,8 +66,8 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
                     isActive
-                      ? "bg-[#edf1ff] text-[#4e56bd] font-semibold shadow-[inset_3px_0_0_#2468f2]"
-                      : "text-[#596174] hover:bg-[#f8f6fc] hover:text-[#29253c]"
+                      ? "bg-[linear-gradient(100deg,#e8f3ff_0%,#f1edff_100%)] text-[#4434a6] font-semibold shadow-[inset_3px_0_0_#1473f9]"
+                      : "text-[#596174] hover:bg-[#f5f8ff] hover:text-[#29253c]"
                   }`
                 }
               >
@@ -87,7 +87,7 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
               className="absolute left-4 top-1/2 -translate-y-1/2 text-[#79738d]"
             />
             <input
-              className="h-12 w-full rounded-xl border border-[#e8e1f6] bg-[#fbfaff] pl-11 pr-4 text-[14px] text-[#302c40] shadow-[0_2px_10px_rgba(79,57,125,0.05)] outline-none transition placeholder:text-[#89839a] focus:border-purple-300 focus:ring-4 focus:ring-purple-100"
+              className="h-12 w-full rounded-xl border border-[#e3e9f7] bg-[#fbfcff] pl-11 pr-4 text-[14px] text-[#302c40] shadow-[0_2px_10px_rgba(57,83,145,0.05)] outline-none transition placeholder:text-[#89839a] focus:border-[#7097f5] focus:ring-4 focus:ring-[#eaf1ff]"
               placeholder="Search students, batches, assignments..."
             />
           </div>
@@ -96,8 +96,8 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
               <Bell size={22} strokeWidth={1.9} />
               <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-rose-500" />
             </button>
-            <button className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-1 text-left transition hover:bg-[#faf8fe]">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#efe4ff] text-[15px] font-bold text-purple-700 ring-2 ring-[#f8f3ff]">
+            <button className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-1 text-left transition hover:bg-[#f7f8ff]">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eeeaff] text-[15px] font-bold text-[#5424cc] ring-2 ring-[#f4f2ff]">
                 T
               </div>
               <span className="text-[15px] font-semibold text-[#252238]">
