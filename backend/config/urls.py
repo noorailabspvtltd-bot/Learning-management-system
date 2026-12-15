@@ -9,4 +9,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("students.urls")),
     path("api/", include("assignments.urls")),
+    path("api/", include("batches.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
