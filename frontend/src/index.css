@@ -4,10 +4,56 @@
   --brand-blue: #0878f9;
   --brand-purple: #682be5;
   --brand-gradient: linear-gradient(105deg, var(--brand-blue) 0%, var(--brand-purple) 100%);
+  --noor-blue: var(--brand-blue);
+  --noor-purple: var(--brand-purple);
+  --noor-gradient: var(--brand-gradient);
+  --noor-soft: #f2f5ff;
 }
 
 body {
   background-color: #f8faff;
+}
+
+.bg-purple-600,
+.bg-purple-700 {
+  background: var(--noor-gradient);
+}
+
+.hover\:bg-purple-700:hover {
+  background: linear-gradient(135deg, #1d5de0 0%, #7a18d6 100%);
+}
+
+.hover\:bg-purple-100:hover,
+.hover\:bg-purple-50:hover,
+.bg-purple-50,
+.bg-purple-100 {
+  background: var(--noor-soft);
+}
+
+.text-purple-700,
+.text-purple-800,
+.text-purple-900 {
+  color: #5a42e8;
+}
+
+.hover\:text-purple-700:hover,
+.hover\:text-purple-900:hover,
+.hover\:text-purple-800:hover {
+  color: #7a18d6;
+}
+
+.border-purple-300,
+.focus\:border-purple-300:focus {
+  border-color: #7774ef;
+}
+
+.focus\:ring-purple-100:focus,
+.focus\:ring-purple-200:focus {
+  --tw-ring-color: rgb(91 69 239 / 18%);
+}
+
+.accent-purple-600 {
+  accent-color: var(--noor-blue);
 }
 
 .student-form-card {
