@@ -9,6 +9,8 @@ import AssignmentForm from "./pages/assignments/AssignmentForm";
 import AssignmentSubmissions from "./pages/assignments/AssignmentSubmissions";
 import StudentAssignments from "./pages/assignments/StudentAssignments";
 import AssessmentList from "./pages/assessments/AssessmentList";
+import Attendance from "./pages/attendance/Attendance";
+import StudentAttendancePage from "./pages/attendance/student/AttendancePage";
 
 export default function App() {
   return (
@@ -30,6 +32,10 @@ export default function App() {
         <Route path="/student/assignments" element={<StudentAssignments />} />
         <Route path="/assessments" element={<AssessmentList />} />
         <Route path="/students/:id/edit" element={<StudentForm />} />
+
+        {/* Attendance management */}
+        <Route path="/attendance" element={<Attendance />} />
+        <Route path="/attendance/student" element={<StudentAttendancePage />} />
 
         {/* Batch management */}
         <Route element={<DashboardLayout />}>

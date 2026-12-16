@@ -8,6 +8,7 @@ import {
   ClipboardList,
   BarChart3,
   CheckSquare,
+  CalendarDays,
   PieChart,
   Folder,
   Megaphone,
@@ -37,7 +38,10 @@ interface LayoutProps {
 export default function Layout({ children, role = "trainer" }: LayoutProps) {
   const visibleNavItems =
     role === "student"
-      ? [{ label: "My Assignments", path: "/student/assignments", icon: ClipboardList }]
+      ? [
+          { label: "My Assignments", path: "/student/assignments", icon: ClipboardList },
+          { label: "My Attendance", path: "/attendance/student", icon: CalendarDays },
+        ]
       : navItems;
 
   return (
@@ -63,6 +67,7 @@ export default function Layout({ children, role = "trainer" }: LayoutProps) {
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.path === "/attendance"}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
                     isActive

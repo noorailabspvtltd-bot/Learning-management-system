@@ -1,7 +1,10 @@
+.venv/
 venv/
 .env
 __pycache__/
-*.pyc
+*.py[cod]
+*.sqlite3
 node_modules/
+dist/
 .DS_Store
 .vscode/
