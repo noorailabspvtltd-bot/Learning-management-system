@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 const navigation = [
   { label: 'Overview', icon: 'grid' as const, disabled: true },
   { label: 'My Batches', icon: 'layers' as const, to: '/batches' },
-  { label: 'Students', icon: 'users' as const, disabled: true },
+  { label: 'Students', icon: 'users' as const, to: '/students' },
   { label: 'Courses', icon: 'book' as const, disabled: true },
 ]
 

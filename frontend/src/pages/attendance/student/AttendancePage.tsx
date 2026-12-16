@@ -88,7 +88,7 @@ function AttendancePage() {
   };
 
   return (
-    <Layout>
+    <Layout role="student">
       <div className="student-attendance">
         <main className="page-content" id="attendance">
           <div className="page-heading">
