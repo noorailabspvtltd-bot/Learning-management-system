@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   BookOpen,
+  GraduationCap,
   Video,
   Users,
   ClipboardList,
@@ -20,6 +21,7 @@ import {
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "My Batches", path: "/batches", icon: BookOpen },
+  { label: "Courses", path: "/courses", icon: GraduationCap },
   { label: "Live Classes", path: "/live-classes", icon: Video },
   { label: "Students", path: "/students", icon: Users },
   { label: "Assignments", path: "/assignments", icon: ClipboardList },

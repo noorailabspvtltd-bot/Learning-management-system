@@ -11,6 +11,7 @@ import StudentAssignments from "./pages/assignments/StudentAssignments";
 import AssessmentList from "./pages/assessments/AssessmentList";
 import Attendance from "./pages/attendance/Attendance";
 import StudentAttendancePage from "./pages/attendance/student/AttendancePage";
+import CourseManagement from "./modules/course-management/CourseManagement";
 
 export default function App() {
   return (
@@ -32,6 +33,9 @@ export default function App() {
         <Route path="/student/assignments" element={<StudentAssignments />} />
         <Route path="/assessments" element={<AssessmentList />} />
         <Route path="/students/:id/edit" element={<StudentForm />} />
+
+        {/* Course management */}
+        <Route path="/courses" element={<CourseManagement />} />
 
         {/* Attendance management */}
         <Route path="/attendance" element={<Attendance />} />

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "assignments",
     "batches",
     "attendance",
+    "courses",
 ]
 
 MIDDLEWARE = [
