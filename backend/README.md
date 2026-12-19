@@ -40,6 +40,20 @@ Base URL: `http://127.0.0.1:8000/api`
 | Update a student | PUT / PATCH | `/students/{id}/` |
 | Delete a student | DELETE | `/students/{id}/` |
 
+### Batch API
+
+| Action | Method | Endpoint |
+|---|---|---|
+| List batches (paginated, 10 per page) | GET | `/batches/` |
+| Create a batch | POST | `/batches/` |
+| View a batch | GET | `/batches/{id}/` |
+| Edit a batch | PUT / PATCH | `/batches/{id}/` |
+| Delete a batch | DELETE | `/batches/{id}/` |
+
+Batch endpoints require an authenticated staff or superuser session. New batches may start as `PLANNED` or `ONGOING`; ongoing batches cannot be deleted. Status transitions are `PLANNED → ONGOING or CANCELLED` and `ONGOING → COMPLETED or CANCELLED`; `COMPLETED` and `CANCELLED` are terminal. Capacity must be between 1 and 500 students, and the end date must be on or after the start date.
+
+Batch API access uses Django's existing session authentication. Sign in through the Django admin at `/admin/` with an existing staff account; this frontend does not provide a login or registration flow.
+
 ## Local Setup
 
 ### 1. Clone and switch to the branch

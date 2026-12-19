@@ -522,7 +522,7 @@ function CourseManagement() {
   );
 
   return (
-    <div className="app-shell">
+    <div className="app-shell course-module">
       <aside className="sidebar">
         <div className="brand">
           <img className="brand-logo" src={noorLogo} alt="Noor AI Labs" />
