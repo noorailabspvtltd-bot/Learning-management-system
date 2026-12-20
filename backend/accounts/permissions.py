@@ -1,6 +1,17 @@
+"""Reusable role permissions for DRF views.
+
+Import a permission class and assign it to a view, for example:
+
+    from rest_framework.views import APIView
+    from accounts.permissions import IsTrainer
+
+    class TrainerView(APIView):
+        permission_classes = [IsTrainer]
+"""
+
 from rest_framework.permissions import BasePermission
 
-from .utils import get_linked_student, get_role
+from .utils import get_linked_student, get_linked_trainer, get_role
 
 
 class IsAdmin(BasePermission):
@@ -15,12 +26,7 @@ class IsTrainer(BasePermission):
 
     def has_permission(self, request, view):
         user = getattr(request, "user", None)
-        if get_role(user) != "TRAINER":
-            return False
-        try:
-            return bool(user.trainer_profile and user.trainer_profile.is_active)
-        except AttributeError:
-            return False
+        return get_role(user) == "TRAINER" and get_linked_trainer(user) is not None
 
 
 class IsStudent(BasePermission):
@@ -40,8 +46,4 @@ class IsAdminOrTrainer(BasePermission):
             return True
         if role != "TRAINER":
             return False
-        user = request.user
-        try:
-            return bool(user.trainer_profile and user.trainer_profile.is_active)
-        except AttributeError:
-            return False
+        return get_linked_trainer(request.user) is not None

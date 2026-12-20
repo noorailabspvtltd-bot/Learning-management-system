@@ -13,6 +13,9 @@ class Trainer(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def name(self):
+        return self.user.get_full_name() or self.user.get_username()
+
     def __str__(self):
-        identity = self.user.get_full_name() or self.user.get_username()
-        return f"{identity} Trainer"
+        return f"{self.name} Trainer"

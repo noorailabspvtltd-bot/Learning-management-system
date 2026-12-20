@@ -11,6 +11,13 @@ def create_role_groups(apps, schema_editor):
         Group.objects.using(database_alias).get_or_create(name=role_name)
 
 
+def remove_role_groups(apps, schema_editor):
+    """Reversing this migration deletes these groups and may discard memberships."""
+    Group = apps.get_model("auth", "Group")
+    database_alias = schema_editor.connection.alias
+    Group.objects.using(database_alias).filter(name__in=ROLE_NAMES).delete()
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("accounts", "0001_initial"),
@@ -18,5 +25,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(create_role_groups, migrations.RunPython.noop),
+        migrations.RunPython(create_role_groups, remove_role_groups),
     ]
