@@ -1,7 +1,6 @@
 import { ArrowLeft, Download, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import Layout from "../../components/Layout";
 import { getAssignment, gradeSubmission } from "../../api/assignmentApi";
 import type { Assignment } from "../../types/assignment";
 
@@ -46,20 +45,20 @@ export default function AssignmentSubmissions() {
 
   if (!assignment && loadError) {
     return (
-      <Layout>
+      <>
         <p role="alert" className="text-sm text-red-600">
           Assignment not found.
         </p>
         <Link
-          to="/assignments"
+          to="/trainer/assignments"
           className="mt-3 inline-block text-sm font-semibold text-purple-700"
         >
           Back to assignments
         </Link>
-      </Layout>
+      </>
     );
   }
-  if (!assignment) return <Layout><p className="text-sm text-[#6c6680]">Loading submissions...</p></Layout>;
+  if (!assignment) return <><p className="text-sm text-[#6c6680]">Loading submissions...</p></>;
 
   const handleGrade = async (submissionId: number) => {
     const markValue = marks[submissionId] ?? "";
@@ -106,9 +105,9 @@ export default function AssignmentSubmissions() {
   const submissions = assignment.submissions;
 
   return (
-    <Layout>
+    <>
       <Link
-        to="/assignments"
+        to="/trainer/assignments"
         className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-purple-700 transition hover:text-purple-900"
       >
         <ArrowLeft aria-hidden="true" size={17} />
@@ -244,6 +243,6 @@ export default function AssignmentSubmissions() {
           ))}
         </div>
       )}
-    </Layout>
+    </>
   );
 }

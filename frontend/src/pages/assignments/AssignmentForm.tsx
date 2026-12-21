@@ -2,7 +2,6 @@ import { ArrowLeft, Paperclip, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import Layout from "../../components/Layout";
 import {
   createAssignment,
   getAssignment,
@@ -159,7 +158,7 @@ export default function AssignmentForm() {
       } else {
         await createAssignment(draft, newFiles);
       }
-      navigate("/assignments");
+      navigate("/trainer/assignments");
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : "Could not save assignment.",
@@ -173,9 +172,9 @@ export default function AssignmentForm() {
     ) : null;
 
   return (
-    <Layout>
+    <>
       <Link
-        to="/assignments"
+        to="/trainer/assignments"
         className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-purple-700 transition hover:text-purple-900"
       >
         <ArrowLeft aria-hidden="true" size={17} />
@@ -411,13 +410,13 @@ export default function AssignmentForm() {
             {submitLabel}
           </button>
           <Link
-            to="/assignments"
+            to="/trainer/assignments"
             className="inline-flex h-11 items-center rounded-xl border border-[#e5def8] bg-white px-5 text-sm font-semibold text-[#35304a] transition hover:bg-purple-50"
           >
             Cancel
           </Link>
         </div>
       </form>
-    </Layout>
+    </>
   );
 }

@@ -44,7 +44,7 @@ function response(results: Student[], next: string | null = null) {
 
 function renderStudentList() {
   return render(
-    <MemoryRouter initialEntries={["/students"]}>
+    <MemoryRouter initialEntries={["/admin/students"]}>
       <StudentList />
     </MemoryRouter>,
   );
@@ -79,7 +79,7 @@ describe("StudentList", () => {
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Inactive")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add Student" })).toHaveAttribute("href", "/students/new");
+    expect(screen.getByRole("link", { name: "Add Student" })).toHaveAttribute("href", "/admin/students/new");
   });
 
   it("shows an empty result for an unmatched search and lets the trainer clear it", async () => {

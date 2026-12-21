@@ -1,5 +1,4 @@
 import { BarChart3, Clock3, FileQuestion, Users } from "lucide-react";
-import Layout from "../../components/Layout";
 
 const demoAssessments = [
   {
@@ -42,7 +41,7 @@ const statusStyles: Record<string, string> = {
 
 export default function AssessmentList() {
   return (
-    <Layout>
+    <>
       <div className="mb-7">
         <h1 className="text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
           Assessments
@@ -98,6 +97,6 @@ export default function AssessmentList() {
           </article>
         ))}
       </div>
-    </Layout>
+    </>
   );
 }

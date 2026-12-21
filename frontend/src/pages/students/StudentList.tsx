@@ -1,7 +1,6 @@
 import { ChevronDown, Download, Pencil, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Layout from "../../components/Layout";
 import { getStudents } from "../../api/studentApi";
 import type { Student } from "../../types/student";
 
@@ -89,7 +88,7 @@ export default function StudentList() {
   };
 
   return (
-    <Layout>
+    <>
       <h1 className="mb-7 text-[34px] font-bold tracking-[-0.045em] text-[#191d38]">
         Students
       </h1>
@@ -138,7 +137,7 @@ export default function StudentList() {
             {exporting ? "Exporting…" : "Export"}
           </button>
           <Link
-            to="/students/new"
+            to="/admin/students/new"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[linear-gradient(105deg,#0878f9_0%,#682be5_100%)] px-4 text-sm font-semibold text-white shadow-[0_5px_14px_rgba(73,72,205,0.22)] transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-[#e4ecff]"
           >
             <Plus aria-hidden="true" size={18} strokeWidth={2.5} />
@@ -195,7 +194,7 @@ export default function StudentList() {
                         {initials(student.first_name, student.last_name)}
                       </div>
                       <Link
-                        to={`/students/${student.id}`}
+                        to={`/admin/students/${student.id}`}
                         className="font-semibold text-[#211e31] transition hover:text-[#315fd1]"
                       >
                         {student.first_name} {student.last_name}
@@ -222,7 +221,7 @@ export default function StudentList() {
                         aria-label={`Edit ${student.first_name} ${student.last_name}`}
                         title="Edit student"
                         className="grid h-8 w-8 place-items-center rounded-lg text-[#5546b8] transition hover:bg-[#edf4ff] hover:text-[#245ed8]"
-                        to={`/students/${student.id}/edit`}
+                        to={`/admin/students/${student.id}/edit`}
                       >
                         <Pencil aria-hidden="true" size={16} />
                       </Link>
@@ -262,6 +261,6 @@ export default function StudentList() {
           Next
         </button>
       </div>
-    </Layout>
+    </>
   );
 }

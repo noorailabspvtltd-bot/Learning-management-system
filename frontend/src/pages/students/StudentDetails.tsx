@@ -1,4 +1,3 @@
-import Layout from "../../components/Layout";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getStudent } from "../../api/studentApi";
@@ -15,7 +14,7 @@ export default function StudentDetails() {
   if (!student) return <p className="p-6">Loading...</p>;
 
   return (
-    <Layout>
+    <>
     <div className="max-w-xl mx-auto p-6">
       <h1 className="text-2xl font-bold mb-4">
         {student.first_name} {student.last_name}
@@ -27,10 +26,10 @@ export default function StudentDetails() {
       <p><b>Address:</b> {student.address}</p>
       <p><b>Status:</b> {student.is_active ? "Active" : "Inactive"}</p>
       <div className="mt-4 space-x-4">
-        <Link className="text-[#4c3ac0]" to={`/students/${id}/edit`}>Edit</Link>
-        <Link className="text-blue-600" to="/students">Back</Link>
+        <Link className="text-[#4c3ac0]" to={`/admin/students/${id}/edit`}>Edit</Link>
+        <Link className="text-blue-600" to="/admin/students">Back</Link>
       </div>
     </div>
-    </Layout>
+    </>
   );
 }
