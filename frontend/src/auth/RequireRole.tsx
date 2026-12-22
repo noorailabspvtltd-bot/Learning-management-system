@@ -9,7 +9,7 @@ type RequireRoleProps = {
   children: ReactNode;
 };
 
-/** Shows the page only to the given roles. The backend still checks every request itself. */
+/** Shows the page only to the given roles. This is navigation, not security: the API must check permissions itself. */
 export default function RequireRole({ roles, children }: RequireRoleProps) {
   const { user, loading } = useAuth();
   const location = useLocation();
