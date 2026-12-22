@@ -30,6 +30,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const cardRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -51,7 +52,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(username.trim(), password);
-      if (panelRef.current) await sweepOut(panelRef.current);
+      if (cardRef.current && panelRef.current) await sweepOut(cardRef.current, panelRef.current);
     } catch (caught) {
       setError(getLoginErrorMessage(caught));
     } finally {
@@ -61,7 +62,7 @@ export default function LoginPage() {
 
   return (
     <main className="signin-page">
-      <div className={`signin-card ${user ? "signin-leaving" : ""}`}>
+      <div ref={cardRef} className={`signin-card ${user ? "signin-leaving" : ""}`}>
         <div ref={panelRef} className="signin-panel" style={{ "--signin-rest-clip": REST_CLIP } as CSSProperties} />
         <Globe className="signin-globe-large" />
         <Globe className="signin-globe-medium" />

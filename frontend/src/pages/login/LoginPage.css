@@ -106,6 +106,15 @@
   }
 }
 
+/* Same background as the login page, so the change to the portal under it is invisible. */
+.signin-cover {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  background: var(--brand-gradient);
+  pointer-events: none;
+}
+
 /* After a successful login the content fades and the panel covers the card. */
 .signin-leaving .signin-welcome,
 .signin-leaving .signin-form,
