@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   Activity, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Download,
 } from "lucide-react";
+import { useAuth } from "../../../auth/useAuth";
 import { ApiError, attendanceApi } from "./api";
 import { CourseWise, MonthlyReportView, SessionWise } from "./components/AttendanceSections";
 import CalendarCard from "./components/CalendarCard";
@@ -25,7 +26,9 @@ function LoadingDashboard() {
   );
 }
 
+// Signs in with the shared LMS login (JWT), then reloads the attendance data.
 function LoginForm({ onSuccess }: { onSuccess: () => void }) {
+  const { login } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -36,7 +39,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
     setSubmitting(true);
     setError("");
     try {
-      await attendanceApi.login(username, password);
+      await login(username, password);
       onSuccess();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in.");

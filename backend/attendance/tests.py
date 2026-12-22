@@ -1,8 +1,10 @@
 from datetime import date
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from accounts.models import Trainer
 from batches.models import Batch
 from students.models import Student
 from .models import Attendance, Session
@@ -13,8 +15,9 @@ class AttendanceAPITest(APITestCase):
         self.user = get_user_model().objects.create_user(
             username="trainer",
             password="test-password",
-            is_staff=True,
         )
+        self.user.groups.add(Group.objects.get(name="TRAINER"))
+        Trainer.objects.create(user=self.user)
         token = str(RefreshToken.for_user(self.user).access_token)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         self.batch = Batch.objects.create(
@@ -84,3 +87,55 @@ class AttendanceAPITest(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 403)
+
+    def use_token_for(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def make_student_user(self):
+        user = get_user_model().objects.create_user(username="pupil", password="test-password")
+        user.groups.add(Group.objects.get(name="STUDENT"))
+        self.student.user = user
+        self.student.save(update_fields=["user"])
+        return user
+
+    def test_admin_can_use_trainer_endpoints(self):
+        admin = get_user_model().objects.create_superuser(
+            username="boss", email="boss@example.com", password="test-password"
+        )
+        self.use_token_for(admin)
+        response = self.client.get("/api/attendance/dashboard", {"month": "2026-12"})
+        self.assertEqual(response.status_code, 200)
+
+    def test_student_cannot_read_or_change_trainer_attendance(self):
+        self.use_token_for(self.make_student_user())
+        for url in ("/api/attendance/dashboard", "/api/attendance/report", "/api/attendance/export", "/api/sessions/"):
+            with self.subTest(url=url):
+                response = self.client.get(url, {"month": "2026-12"})
+                self.assertEqual(response.status_code, 403)
+        response = self.client.post(
+            "/api/sessions/",
+            {"batch": self.batch.id, "date": "2026-12-10", "topic": "Nope"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_flag_alone_is_not_a_role(self):
+        staff = get_user_model().objects.create_user(
+            username="staff-only", password="test-password", is_staff=True
+        )
+        self.use_token_for(staff)
+        response = self.client.get("/api/attendance/dashboard", {"month": "2026-12"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_trainer_is_refused(self):
+        self.user.trainer_profile.is_active = False
+        self.user.trainer_profile.save(update_fields=["is_active"])
+        response = self.client.get("/api/attendance/dashboard", {"month": "2026-12"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_gets_401(self):
+        self.client.credentials()
+        for url in ("/api/attendance/dashboard", "/api/sessions/", "/api/attendance/summary/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 401)

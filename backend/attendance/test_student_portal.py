@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.utils.timezone import localdate
 from rest_framework.test import APIClient
@@ -19,11 +20,15 @@ class StudentAttendancePortalTests(TestCase):
             password="safe-test-password",
             email="student@example.com",
         )
+        student_group = Group.objects.get(name="STUDENT")
+        self.user.groups.add(student_group)
         self.student = Student.objects.create(
             first_name="Sam",
             last_name="Student",
             email="student@example.com",
+            user=self.user,
         )
+        # Legacy profile: only keeps the old student number.
         StudentPortalProfile.objects.create(
             user=self.user,
             student=self.student,
@@ -34,15 +39,12 @@ class StudentAttendancePortalTests(TestCase):
             password="safe-test-password",
             email="other@example.com",
         )
+        self.other_user.groups.add(student_group)
         self.other_student = Student.objects.create(
             first_name="Other",
             last_name="Student",
             email="other@example.com",
-        )
-        StudentPortalProfile.objects.create(
             user=self.other_user,
-            student=self.other_student,
-            student_number="S-200",
         )
 
         self.batch = Batch.objects.create(
@@ -153,19 +155,57 @@ class StudentAttendancePortalTests(TestCase):
             "scheduled",
         )
 
-    def test_student_login_requires_an_associated_active_profile(self):
-        client = APIClient(enforce_csrf_checks=True)
-        csrf = client.get("/api/attendance/auth/csrf/")
-        response = client.post(
-            "/api/attendance/auth/login/",
+    def test_student_uses_the_shared_jwt_login(self):
+        client = APIClient()
+        token = client.post(
+            "/api/auth/token/",
             {"username": "student", "password": "safe-test-password"},
             format="json",
-            HTTP_X_CSRFTOKEN=csrf.data["csrfToken"],
         )
-        profile = client.get("/api/attendance/auth/me/")
+        self.assertEqual(token.status_code, 200)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.data['access']}")
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(profile.data["student_number"], "S-100")
+        profile = client.get("/api/attendance/profile/")
+        summary = client.get("/api/attendance/summary/")
+
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.data, {"name": "Sam Student", "student_number": "S-100"})
+        self.assertEqual(summary.status_code, 200)
+
+    def test_profile_without_legacy_number_uses_the_student_id(self):
+        self.client.force_authenticate(self.other_user)
+        profile = self.client.get("/api/attendance/profile/")
+        self.assertEqual(profile.data["student_number"], f"STU-{self.other_student.id:04d}")
+
+    def test_old_session_login_endpoints_are_gone(self):
+        for url in ("/api/attendance/auth/csrf/", "/api/attendance/auth/login/", "/api/attendance/auth/me/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_student_cannot_read_another_students_attendance(self):
+        other_records = Attendance.objects.filter(student=self.other_student)
+        for record in other_records:
+            response = self.client.get(f"/api/attendance/records/{record.id}/")
+            self.assertEqual(response.status_code, 404)
+        self.client.force_authenticate(self.other_user)
+        summary = self.client.get("/api/attendance/summary/")
+        self.assertEqual(summary.data["absent_count"], 1)
+        self.assertEqual(summary.data["present_count"], 0)
+
+    def test_student_endpoints_require_the_student_role(self):
+        no_role = get_user_model().objects.create_user(username="no-role", password="x-password")
+        Student.objects.create(first_name="No", last_name="Role", email="norole@example.com", user=no_role)
+        inactive_user = get_user_model().objects.create_user(username="gone", password="x-password")
+        inactive_user.groups.add(Group.objects.get(name="STUDENT"))
+        Student.objects.create(
+            first_name="Gone", last_name="Student", email="gone@example.com",
+            user=inactive_user, is_active=False,
+        )
+        for user in (no_role, inactive_user):
+            self.client.force_authenticate(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get("/api/attendance/summary/").status_code, 403)
+                self.assertEqual(self.client.get("/api/attendance/student-export/").status_code, 403)
 
     def test_filters_reject_invalid_month_and_status(self):
         invalid_month = self.client.get(
@@ -181,9 +221,9 @@ class StudentAttendancePortalTests(TestCase):
         self.assertEqual(invalid_status.status_code, 400)
 
     def test_export_is_downloadable(self):
-        csv_export = self.client.get("/api/attendance/export/?format=csv")
-        excel_export = self.client.get("/api/attendance/export/?format=xlsx")
-        pdf_export = self.client.get("/api/attendance/export/?format=pdf")
+        csv_export = self.client.get("/api/attendance/student-export/?format=csv")
+        excel_export = self.client.get("/api/attendance/student-export/?format=xlsx")
+        pdf_export = self.client.get("/api/attendance/student-export/?format=pdf")
 
         self.assertEqual(csv_export.status_code, 200, csv_export.content)
         self.assertIn("text/csv", csv_export["Content-Type"])

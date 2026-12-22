@@ -27,11 +27,11 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Create batches, sessions, and attendance using the existing APIs or Django admin. Student records are provided by the existing `Student` model. To allow student portal access, link a Django user to a `Student` by creating a `StudentPortalProfile` in Django admin. Each profile has a unique student number and exactly one user/student link.
+Create batches, sessions, and attendance using the existing APIs or Django admin. Student records are provided by the existing `Student` model. To give a student access, link a Django user to their `Student` record (`Student.user`) and add the user to the `STUDENT` group. Everyone logs in with the shared JWT login (`POST /api/auth/token/`). `StudentPortalProfile` is legacy: it only keeps old student numbers.
 
 ### Trainer APIs
 
-Attendance API paths include:
+Admins and trainers only (`IsAdminOrTrainer`). Attendance API paths include:
 
 - `/api/batches/`
 - `/api/attendance/dashboard`
@@ -42,14 +42,11 @@ Attendance API paths include:
 
 ### Student APIs
 
-Student data endpoints require an authenticated user linked through `StudentPortalProfile`; each response is scoped to that student's batches and attendance records.
+Student data endpoints require a logged-in user with the `STUDENT` role and a linked, active `Student` (`IsStudent`); each response is scoped to that student's batches and attendance records.
 
 | Endpoint | Response |
 | --- | --- |
-| `GET /api/attendance/auth/csrf/` | CSRF token for session login |
-| `POST /api/attendance/auth/login/` | Session login |
-| `POST /api/attendance/auth/logout/` | Session logout |
-| `GET /api/attendance/auth/me/` | Student name and student number |
+| `GET /api/attendance/profile/` | Student name and student number |
 | `GET /api/attendance/summary/` | Completed class totals and attendance counts |
 | `GET /api/attendance/calendar/?year=YYYY&month=M` | Daily attendance, unmarked, and upcoming sessions |
 | `GET /api/attendance/coursewise/` | Paginated attendance totals by batch |
@@ -57,7 +54,7 @@ Student data endpoints require an authenticated user linked through `StudentPort
 | `GET /api/attendance/monthly-report/?year=YYYY&month=M` | Monthly totals and previous-month comparison |
 | `GET /api/attendance/recent/?limit=5` | Latest marked sessions (limit 1–20) |
 | `GET /api/attendance/records/` | Paginated, read-only student-scoped records |
-| `GET /api/attendance/export/?format=csv` | CSV, XLSX, or PDF report |
+| `GET /api/attendance/student-export/?format=csv` | CSV, XLSX, or PDF report |
 
 Use `page` and `page_size` for paginated student endpoints; page size is capped at 100. Attendance statuses include present, late, absent, and excused. Since the existing `Session` model has no class times, student-facing record responses keep the earlier API fields but return null times and a zero duration.
 

@@ -5,6 +5,12 @@ from students.models import Student
 
 
 class StudentPortalProfile(models.Model):
+    """Legacy: only keeps old student numbers.
+
+    Logins no longer use this model. Students log in with their own user account
+    (``Student.user``) and the STUDENT role. Remove it once ``Student`` has its own number.
+    """
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
