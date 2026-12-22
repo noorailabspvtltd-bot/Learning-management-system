@@ -1,8 +1,11 @@
+from datetime import date, timedelta
+
 from django.urls import reverse
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from batches.models import Batch
 from .models import Student
 
 
@@ -72,6 +75,28 @@ class StudentApiTests(APITestCase):
         self.assertEqual(response.data["first_name"], "Aditi")
         self.assertEqual(response.data["email"], "aditi.kumar@example.com")
         self.assertTrue(Student.objects.filter(email=payload["email"]).exists())
+
+    def test_create_assigns_student_to_existing_batches(self):
+        today = date.today()
+        batch = Batch.objects.create(
+            name="Python Demo Batch",
+            batch_code="DEMO-PY-TEST",
+            start_date=today,
+            end_date=today + timedelta(days=30),
+        )
+        payload = {
+            "first_name": "Aditi",
+            "last_name": "Kumar",
+            "email": "aditi.kumar@example.com",
+            "batches": [batch.pk],
+        }
+
+        response = self.client.post(self.list_url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["batches"], [batch.pk])
+        self.assertEqual(response.data["batch_names"], ["Python Demo Batch"])
+        self.assertEqual(batch.students.get().email, payload["email"])
 
     def test_create_rejects_invalid_email(self):
         response = self.client.post(

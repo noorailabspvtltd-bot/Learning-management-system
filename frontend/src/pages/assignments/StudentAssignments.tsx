@@ -49,7 +49,8 @@ export default function StudentAssignments() {
   const visibleAssignments = assignments.filter(
     (assignment) =>
       student &&
-      assignment.status === "published",
+      assignment.status === "published" &&
+      assignment.batches.some((batchId) => student.batches.includes(batchId)),
   );
 
   const handleSubmit = async (assignment: Assignment) => {
@@ -183,7 +184,7 @@ export default function StudentAssignments() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-purple-700">
-                      {assignment.course}
+                      {assignment.course_name || "No course"}
                     </p>
                     <h2 className="mt-1 text-xl font-bold text-[#211e31]">
                       {assignment.title}

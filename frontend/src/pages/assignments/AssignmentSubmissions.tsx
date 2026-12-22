@@ -115,13 +115,20 @@ export default function AssignmentSubmissions() {
       </Link>
 
       <div className="mb-6">
-        <p className="text-sm font-semibold text-purple-700">{assignment.course}</p>
+        <p className="text-sm font-semibold text-purple-700">
+          {assignment.course_name || "No course"}
+        </p>
         <h1 className="mt-1 text-[32px] font-bold tracking-[-0.04em] text-[#19172c]">
           Submissions: {assignment.title}
         </h1>
         <p className="mt-1 text-sm text-[#6c6680]">
           {submissions.length} submission{submissions.length === 1 ? "" : "s"} ·
           Maximum {assignment.max_marks} marks
+        </p>
+        <p className="mt-1 text-sm text-[#6c6680]">
+          {assignment.batch_names.length > 0
+            ? assignment.batch_names.join(", ")
+            : "No batches"}
         </p>
       </div>
 

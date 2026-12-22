@@ -1,17 +1,17 @@
-import api from "./client";
+import client from "./client";
 import type { Assignment, AssignmentDraft } from "../types/assignment";
 import type { Paginated } from "../types/student";
 
 export const getAssignments = () =>
-  api.get<Paginated<Assignment>>("/assignments/");
+  client.get<Paginated<Assignment>>("/assignments/");
 
 export const getAssignment = (id: number) =>
-  api.get<Assignment>(`/assignments/${id}/`);
+  client.get<Assignment>(`/assignments/${id}/`);
 
 export const createAssignment = (draft: AssignmentDraft, files: File[]) => {
   const formData = toFormData(draft);
   files.forEach((file) => formData.append("attachments", file));
-  return api.post<Assignment>("/assignments/", formData);
+  return client.post<Assignment>("/assignments/", formData);
 };
 
 export const updateAssignment = (
@@ -21,14 +21,14 @@ export const updateAssignment = (
 ) => {
   const formData = toFormData(draft);
   files.forEach((file) => formData.append("attachments", file));
-  return api.patch<Assignment>(`/assignments/${id}/`, formData);
+  return client.patch<Assignment>(`/assignments/${id}/`, formData);
 };
 
 export const deleteAssignment = (id: number) =>
-  api.delete(`/assignments/${id}/`);
+  client.delete(`/assignments/${id}/`);
 
 export const closeAssignment = (id: number) =>
-  api.post<Assignment>(`/assignments/${id}/close/`);
+  client.post<Assignment>(`/assignments/${id}/close/`);
 
 export const submitAssignment = (
   assignmentId: number,
@@ -38,7 +38,7 @@ export const submitAssignment = (
   const formData = new FormData();
   formData.append("student", String(studentId));
   formData.append("file", file);
-  return api.post(
+  return client.post(
     `/assignments/${assignmentId}/submissions/`,
     formData,
   );
@@ -50,7 +50,7 @@ export const gradeSubmission = (
   marks: number,
   feedback: string,
 ) =>
-  api.patch(
+  client.patch(
     `/assignments/${assignmentId}/submissions/${submissionId}/grade/`,
     { marks, feedback },
   );
@@ -60,7 +60,11 @@ function toFormData(draft: AssignmentDraft) {
   Object.entries(draft).forEach(([key, value]) => {
     if (key === "attachments") return;
     if (Array.isArray(value)) {
-      formData.append(key, JSON.stringify(value));
+      if (key === "batches") {
+        value.forEach((batchId) => formData.append(key, String(batchId)));
+      } else {
+        formData.append(key, JSON.stringify(value));
+      }
     } else if (value !== undefined && value !== null) {
       formData.append(key, String(value));
     }

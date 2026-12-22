@@ -82,6 +82,20 @@ BATCHES = [
     },
 ]
 
+LEGACY_BATCH_CODES = {
+    "Python Batch A": "DEMO-PY-01",
+    "Python Batch B": "DEMO-PY-01",
+    "Python Demo Batch": "DEMO-PY-01",
+    "Web Development Batch": "DEMO-WEB-01",
+    "Web Demo Batch": "DEMO-WEB-01",
+}
+
+LEGACY_COURSE_TITLES = {
+    "Python Fundamentals": "Python Fundamentals",
+    "Web Development": "Web Development Basics",
+    "Web Development Basics": "Web Development Basics",
+}
+
 ASSIGNMENTS = [
     {
         "title": "Python Loops Exercise",
@@ -133,6 +147,7 @@ class Command(BaseCommand):
                 self._course(data)
 
             batches = {data["batch_code"]: self._batch(data, students) for data in BATCHES}
+            self._link_legacy_assignments(batches)
 
             for data in ASSIGNMENTS:
                 self._assignment(data, batches[data["batch_code"]])
@@ -243,16 +258,53 @@ class Command(BaseCommand):
             self._count("assignments", False)
             return
         now = timezone.now()
-        Assignment.objects.create(
+        course = PracticeCourse.objects.get(title=data["course"])
+        assignment = Assignment.objects.create(
             title=data["title"],
             description=data["description"],
             instructions=data["instructions"],
-            course=data["course"],
-            batches=[batch.name],
+            course=course,
             posting_date=now - timedelta(days=2),
             due_date=now + timedelta(days=14),
             max_marks=data["max_marks"],
             status=Assignment.Status.PUBLISHED,
-            total_students=batch.students.count(),
         )
+        assignment.batches.set([batch])
         self._count("assignments", True)
+
+    def _link_legacy_assignments(self, batches):
+        for assignment in Assignment.objects.filter(
+            legacy_links_pending=True
+        ).prefetch_related("batches"):
+            course_label = assignment.legacy_course_label
+            batch_labels = assignment.legacy_batch_labels
+
+            course = None
+            if course_label:
+                course_title = LEGACY_COURSE_TITLES.get(course_label)
+                if course_title:
+                    course = PracticeCourse.objects.filter(title=course_title).first()
+                if course is None:
+                    continue
+                assignment.course = course
+
+            resolved_batches = []
+            unresolved_labels = []
+            for label in batch_labels:
+                code = LEGACY_BATCH_CODES.get(label)
+                batch = batches.get(code) if code else None
+                if batch is None:
+                    unresolved_labels.append(label)
+                else:
+                    resolved_batches.append(batch)
+            if batch_labels:
+                assignment.batches.add(*resolved_batches)
+            if not unresolved_labels:
+                assignment.legacy_links_pending = False
+
+            assignment.save(
+                update_fields=[
+                    "course",
+                    "legacy_links_pending",
+                ]
+            )

@@ -201,7 +201,9 @@ export default function StudentList() {
                       </Link>
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 font-medium text-[#716b82]">-</td>
+                  <td className="px-4 py-3.5 font-medium text-[#716b82]">
+                    {student.batch_names?.join(", ") || "-"}
+                  </td>
                   <td className="px-4 py-3.5">{student.email}</td>
                   <td className="px-4 py-3.5 font-medium text-[#716b82]">-</td>
                   <td className="px-4 py-3.5">

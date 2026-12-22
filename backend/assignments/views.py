@@ -1,4 +1,3 @@
-from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -6,11 +5,14 @@ from rest_framework.response import Response
 
 from students.models import Student
 from .models import Assignment, AssignmentAttachment, AssignmentSubmission
-from .serializers import AssignmentSerializer
+from .serializers import AssignmentSerializer, AssignmentSubmissionSerializer
 
 
 class AssignmentViewSet(viewsets.ModelViewSet):
-    queryset = Assignment.objects.all().prefetch_related("attachments", "submissions")
+    queryset = (
+        Assignment.objects.select_related("course")
+        .prefetch_related("attachments", "submissions", "batches")
+    )
     serializer_class = AssignmentSerializer
 
     def perform_create(self, serializer):
@@ -67,6 +69,11 @@ class AssignmentViewSet(viewsets.ModelViewSet):
         except Student.DoesNotExist:
             return Response(
                 {"detail": "Student not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+        if not assignment.batches.filter(students=student).exists():
+            return Response(
+                {"detail": "Student is not enrolled in an assigned batch."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         submission, _ = AssignmentSubmission.objects.update_or_create(

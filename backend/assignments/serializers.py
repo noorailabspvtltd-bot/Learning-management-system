@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils import timezone
 
+from batches.models import Batch
 from .models import Assignment, AssignmentAttachment, AssignmentSubmission
 
 
@@ -51,6 +52,12 @@ class AssignmentSubmissionSerializer(serializers.ModelSerializer):
 class AssignmentSerializer(serializers.ModelSerializer):
     attachments = AssignmentAttachmentSerializer(many=True, read_only=True)
     submissions = AssignmentSubmissionSerializer(many=True, read_only=True)
+    course_name = serializers.SerializerMethodField()
+    batch_names = serializers.SerializerMethodField()
+    total_students = serializers.IntegerField(read_only=True)
+    batches = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Batch.objects.all()
+    )
     posting_date = serializers.DateTimeField()
     due_date = serializers.DateTimeField()
 
@@ -62,7 +69,9 @@ class AssignmentSerializer(serializers.ModelSerializer):
             "description",
             "instructions",
             "course",
+            "course_name",
             "batches",
+            "batch_names",
             "posting_date",
             "due_date",
             "max_marks",
@@ -74,12 +83,30 @@ class AssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "submissions", "created_at", "updated_at"]
 
     def validate(self, attrs):
+        course = attrs.get("course", getattr(self.instance, "course", None))
+        batches = attrs.get("batches")
+        if batches is None and self.instance:
+            batches = self.instance.batches.all()
+        if self.instance is None and course is None:
+            raise serializers.ValidationError(
+                {"course": "Select a course for this assignment."}
+            )
+        if self.instance is None and not batches:
+            raise serializers.ValidationError(
+                {"batches": "Select at least one batch for this assignment."}
+            )
         if attrs.get("due_date") and attrs.get("posting_date"):
             if attrs["due_date"] <= attrs["posting_date"]:
                 raise serializers.ValidationError(
                     {"due_date": "The due date must be after the posting date."}
                 )
         return attrs
+
+    def get_batch_names(self, obj):
+        return list(obj.batches.values_list("name", flat=True))
+
+    def get_course_name(self, obj):
+        return obj.course.title if obj.course_id else None
 
     def validate_due_date(self, value):
         is_new = self.instance is None

@@ -25,6 +25,8 @@ const studentA: Student = {
   gender: "female",
   address: "",
   is_active: true,
+  batches: [],
+  batch_names: [],
 };
 
 const studentB: Student = {

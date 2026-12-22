@@ -12,6 +12,8 @@ import {
   Save,
   UserRoundPlus,
 } from "lucide-react";
+import { getBatches } from "../../api/courseApi";
+import type { Batch } from "../../api/courseApi";
 import {
   createStudent,
   getStudent,
@@ -28,6 +30,8 @@ const empty: Student = {
   gender: "",
   address: "",
   is_active: true,
+  batches: [],
+  batch_names: [],
 };
 
 const inputClassName = "student-form-input";
@@ -41,6 +45,14 @@ export default function StudentForm() {
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [batchLoadError, setBatchLoadError] = useState("");
+
+  useEffect(() => {
+    getBatches()
+      .then(setBatches)
+      .catch(() => setBatchLoadError("We couldn’t load batches. Check your connection and try again."));
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -266,6 +278,35 @@ export default function StudentForm() {
                       />
                     </span>
                   </label>
+
+                  <fieldset className={`${labelClassName} student-form-full-width`}>
+                    <legend>Batch enrolment</legend>
+                    {batchLoadError && (
+                      <p role="alert" className="mt-2 text-sm font-medium text-red-600">
+                        {batchLoadError}
+                      </p>
+                    )}
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {batches.map((batch) => (
+                        <label key={batch.id} className="flex items-center gap-2 rounded-lg border border-[#e3e9f7] bg-white px-3 py-2 text-sm font-medium text-[#514d64]">
+                          <input
+                            type="checkbox"
+                            checked={form.batches.includes(batch.id)}
+                            onChange={(event) => setForm((current) => ({
+                              ...current,
+                              batches: event.target.checked
+                                ? [...current.batches, batch.id]
+                                : current.batches.filter((batchId) => batchId !== batch.id),
+                            }))}
+                          />
+                          {batch.name}
+                        </label>
+                      ))}
+                      {batches.length === 0 && (
+                        <p className="text-sm font-normal text-[#777187]">No batches are available yet.</p>
+                      )}
+                    </div>
+                  </fieldset>
 
                   <label className={labelClassName} htmlFor="is_active">
                     Student status

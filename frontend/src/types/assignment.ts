@@ -24,8 +24,10 @@ export interface Assignment {
   title: string;
   description: string;
   instructions: string;
-  course: string;
-  batches: string[];
+  course: number | null;
+  course_name: string | null;
+  batches: number[];
+  batch_names: string[];
   posting_date: string;
   due_date: string;
   max_marks: number;
@@ -37,7 +39,7 @@ export interface Assignment {
 
 export type AssignmentDraft = Omit<
   Assignment,
-  "id" | "total_students" | "submissions"
+  "id" | "course_name" | "batch_names" | "total_students" | "submissions"
 >;
 
 export interface MockStudent {

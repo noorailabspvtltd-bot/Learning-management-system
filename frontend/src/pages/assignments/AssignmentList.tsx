@@ -40,17 +40,24 @@ export default function AssignmentList() {
   }, []);
 
   const batches = Array.from(
-    new Set(assignments.flatMap((assignment) => assignment.batches)),
+    new Map(
+      assignments.flatMap((assignment) =>
+        assignment.batches.map((id, index) => [
+          id,
+          assignment.batch_names[index] ?? `Batch ${id}`,
+        ]),
+      ),
+    ),
   );
 
   const visible = assignments.filter((assignment) => {
     const matchesBatch =
-      batch === "All Batches" || assignment.batches.includes(batch);
+      batch === "All Batches" || assignment.batches.includes(Number(batch));
     const query = search.trim().toLowerCase();
     const matchesSearch =
       !query ||
       assignment.title.toLowerCase().includes(query) ||
-      assignment.course.toLowerCase().includes(query) ||
+      (assignment.course_name ?? "").toLowerCase().includes(query) ||
       assignment.instructions.toLowerCase().includes(query);
     return matchesBatch && matchesSearch;
   });
@@ -108,8 +115,8 @@ export default function AssignmentList() {
             className="h-11 w-full rounded-xl border border-[#e6e0f5] bg-white px-4 text-sm font-semibold text-[#35304a] outline-none focus:border-purple-300 focus:ring-4 focus:ring-purple-100 sm:w-auto"
           >
             <option>All Batches</option>
-            {batches.map((name) => (
-              <option key={name}>{name}</option>
+            {batches.map(([id, name]) => (
+              <option key={id} value={id}>{name}</option>
             ))}
           </select>
         </label>
@@ -169,20 +176,24 @@ export default function AssignmentList() {
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-medium text-purple-700">
-                    {assignment.course}
+                    {assignment.course_name || "No course"}
                   </p>
                   <p className="mt-3 max-w-3xl text-sm leading-6 text-[#625d72]">
                     {assignment.description}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {assignment.batches.map((name) => (
-                      <span
-                        key={name}
-                        className="rounded-full bg-[#f1edfb] px-3 py-1 text-xs font-medium text-[#51496b]"
-                      >
-                        {name}
-                      </span>
-                    ))}
+                    {assignment.batch_names.length > 0 ? (
+                      assignment.batch_names.map((name, index) => (
+                        <span
+                          key={assignment.batches[index]}
+                          className="rounded-full bg-[#f1edfb] px-3 py-1 text-xs font-medium text-[#51496b]"
+                        >
+                          {name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-[#777184]">No batches</span>
+                    )}
                   </div>
                 </div>
 
