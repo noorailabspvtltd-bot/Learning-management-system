@@ -129,13 +129,14 @@ class Command(BaseCommand):
                 user = self._user(username, first, last, groups[STUDENT], password)
                 students[username] = self._student(user)
 
-            for data in COURSES:
-                self._course(data)
+            courses = {data["title"]: self._course(data) for data in COURSES}
 
             batches = {data["batch_code"]: self._batch(data, students) for data in BATCHES}
 
             for data in ASSIGNMENTS:
-                self._assignment(data, batches[data["batch_code"]])
+                self._assignment(
+                    data, batches[data["batch_code"]], courses[data["course"]]
+                )
 
         summary = ", ".join(f"{name}: {count} new" for name, count in self.created.items())
         self.stdout.write(self.style.SUCCESS(f"Demo data ready ({summary})."))
@@ -237,22 +238,21 @@ class Command(BaseCommand):
         self._count("batches", created)
         return batch
 
-    def _assignment(self, data, batch):
+    def _assignment(self, data, batch, course):
         # Titles are not unique in the model either: an existing one is left as it is.
         if Assignment.objects.filter(title=data["title"]).exists():
             self._count("assignments", False)
             return
         now = timezone.now()
-        Assignment.objects.create(
+        assignment = Assignment.objects.create(
             title=data["title"],
             description=data["description"],
             instructions=data["instructions"],
-            course=data["course"],
-            batches=[batch.name],
+            course=course,
             posting_date=now - timedelta(days=2),
             due_date=now + timedelta(days=14),
             max_marks=data["max_marks"],
             status=Assignment.Status.PUBLISHED,
-            total_students=batch.students.count(),
         )
+        assignment.batches.set([batch])
         self._count("assignments", True)

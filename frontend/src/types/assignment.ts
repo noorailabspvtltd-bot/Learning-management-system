@@ -24,20 +24,28 @@ export interface Assignment {
   title: string;
   description: string;
   instructions: string;
-  course: string;
-  batches: string[];
+  course: number | null;
+  course_name: string | null;
+  batches: number[];
+  batch_names: string[];
   posting_date: string;
   due_date: string;
   max_marks: number;
   status: AssignmentStatus;
   attachments: AssignmentAttachment[];
   total_students: number;
+  legacy_links_pending: boolean;
   submissions: AssignmentSubmission[];
 }
 
 export type AssignmentDraft = Omit<
   Assignment,
-  "id" | "total_students" | "submissions"
+  | "id"
+  | "course_name"
+  | "batch_names"
+  | "total_students"
+  | "legacy_links_pending"
+  | "submissions"
 >;
 
 export interface MockStudent {

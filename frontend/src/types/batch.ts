@@ -10,6 +10,7 @@ export interface Batch {
   end_date: string
   max_students: number
   status: BatchStatus
+  students?: number[]
 }
 
 export interface CreateBatchPayload {

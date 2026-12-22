@@ -7,6 +7,8 @@ import {
   getAssignment,
   updateAssignment,
 } from "../../api/assignmentApi";
+import { getBatches, getCourses } from "../../api/courseApi";
+import type { Batch, Course } from "../../api/courseApi";
 import type {
   AssignmentAttachment,
   AssignmentStatus,
@@ -23,13 +25,6 @@ function toLocalInput(iso: string | undefined) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function parseBatches(value: string) {
-  return value
-    .split(",")
-    .map((batch) => batch.trim())
-    .filter(Boolean);
-}
-
 export default function AssignmentForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -39,13 +34,16 @@ export default function AssignmentForm() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [instructions, setInstructions] = useState("");
-  const [course, setCourse] = useState("");
-  const [batchText, setBatchText] = useState("");
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [courseId, setCourseId] = useState("");
+  const [batchIds, setBatchIds] = useState<number[]>([]);
   const [postingDate, setPostingDate] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [maxMarks, setMaxMarks] = useState("100");
   const [status, setStatus] = useState<AssignmentStatus>("draft");
   const [attachments, setAttachments] = useState<AssignmentAttachment[]>([]);
+  const [legacyLinksPending, setLegacyLinksPending] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [existingStatus, setExistingStatus] = useState<AssignmentStatus>("draft");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -69,23 +67,35 @@ export default function AssignmentForm() {
       : "Save Changes";
 
   useEffect(() => {
+    Promise.all([getCourses(), getBatches()])
+      .then(([courseData, batchData]) => {
+        setCourses(courseData);
+        setBatches(batchData);
+      })
+      .catch(() => setFormError("Could not load courses and batches."));
+  }, []);
+
+  useEffect(() => {
     if (!assignmentId) return;
     getAssignment(assignmentId)
       .then(({ data }) => {
         setTitle(data.title);
         setDescription(data.description);
         setInstructions(data.instructions);
-        setCourse(data.course);
-        setBatchText(data.batches.join(", "));
+        setCourseId(data.course === null ? "" : String(data.course));
+        setBatchIds(data.batches);
         setPostingDate(toLocalInput(data.posting_date));
         setDueDate(toLocalInput(data.due_date));
         setMaxMarks(String(data.max_marks));
         setStatus(data.status);
         setExistingStatus(data.status);
         setAttachments(data.attachments);
+        setLegacyLinksPending(data.legacy_links_pending);
       })
       .catch(() => setFormError("Assignment not found or could not be loaded."));
   }, [assignmentId]);
+
+  const availableBatches = batches;
 
   const addAttachments = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.currentTarget.files ?? []);
@@ -116,8 +126,8 @@ export default function AssignmentForm() {
     if (!title.trim()) next.title = "Enter an assignment title.";
     if (!description.trim()) next.description = "Enter a short description.";
     if (!instructions.trim()) next.instructions = "Add instructions for students.";
-    if (!course.trim()) next.course = "Enter a course.";
-    if (parseBatches(batchText).length === 0) {
+    if (!courseId) next.course = "Choose a course.";
+    if (batchIds.length === 0) {
       next.batches = "Enter at least one batch.";
     }
     if (!postingDate) next.postingDate = "Choose when this assignment is posted.";
@@ -145,8 +155,8 @@ export default function AssignmentForm() {
         title: title.trim(),
         description: description.trim(),
         instructions: instructions.trim(),
-        course: course.trim(),
-        batches: parseBatches(batchText),
+        course: Number(courseId),
+        batches: batchIds,
         posting_date: new Date(postingDate).toISOString(),
         due_date: new Date(dueDate).toISOString(),
         max_marks: Number(maxMarks),
@@ -187,6 +197,15 @@ export default function AssignmentForm() {
       <p className="mb-6 text-sm text-[#6c6680]">
         Add the details students need, then choose when and where it is assigned.
       </p>
+
+      {legacyLinksPending && (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          This assignment needs a course and batch. Choose both to clear this warning.
+        </p>
+      )}
 
       <form
         onSubmit={handleSubmit}
@@ -243,15 +262,22 @@ export default function AssignmentForm() {
             <label htmlFor="assignment-course" className="text-sm font-semibold text-[#35304a]">
               Course
             </label>
-            <input
+            <select
               id="assignment-course"
-              type="text"
               className={inputClass}
-              placeholder="e.g. Python Fundamentals"
-              value={course}
-              onChange={(event) => setCourse(event.target.value)}
+              value={courseId}
+              onChange={(event) => {
+                setCourseId(event.target.value);
+              }}
               aria-invalid={Boolean(errors.course)}
-            />
+            >
+              <option value="">{isEdit ? "No course" : "Choose a course"}</option>
+              {courses.map((courseOption) => (
+                <option key={courseOption.id} value={courseOption.id}>
+                  {courseOption.title}
+                </option>
+              ))}
+            </select>
             {error("course")}
           </div>
 
@@ -259,18 +285,32 @@ export default function AssignmentForm() {
             <label htmlFor="assignment-batches" className="text-sm font-semibold text-[#35304a]">
               Assigned batches
             </label>
-            <input
+            <div
               id="assignment-batches"
-              type="text"
-              className={inputClass}
-              placeholder="e.g. Python Batch A, Python Batch B"
-              value={batchText}
-              onChange={(event) => setBatchText(event.target.value)}
+              className="mt-1.5 space-y-2 rounded-xl border border-[#e6e0f5] bg-white p-3"
               aria-invalid={Boolean(errors.batches)}
-            />
-            <p className="mt-1 text-xs text-[#777184]">
-              Enter one or more batch names separated by commas.
-            </p>
+            >
+              {availableBatches.length > 0 ? (
+                availableBatches.map((batch) => (
+                  <label key={batch.id} className="flex items-center gap-2 text-sm text-[#302b42]">
+                    <input
+                      type="checkbox"
+                      checked={batchIds.includes(batch.id)}
+                      onChange={(event) => setBatchIds((current) =>
+                        event.target.checked
+                          ? [...current, batch.id]
+                          : current.filter((id) => id !== batch.id),
+                      )}
+                    />
+                    {batch.name}
+                  </label>
+                ))
+              ) : (
+                <p className="text-sm text-[#777184]">
+                  "No batches are available."
+                </p>
+              )}
+            </div>
             {error("batches")}
           </div>
 

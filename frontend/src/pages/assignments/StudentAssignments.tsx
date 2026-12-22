@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAssignments, submitAssignment } from "../../api/assignmentApi";
 import { getStudents } from "../../api/studentApi";
+import { getBatches } from "../../services/batches";
 import type { Student } from "../../types/student";
 import type { Assignment } from "../../types/assignment";
 
@@ -27,20 +28,23 @@ function getStudentSubmission(assignment: Assignment, studentId: number) {
 
 export default function StudentAssignments() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [batches, setBatches] = useState<Awaited<ReturnType<typeof getBatches>>>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [studentId, setStudentId] = useState(0);
   const [selectedFiles, setSelectedFiles] = useState<Record<number, File>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [loadError, setLoadError] = useState("");
   const student = students.find((item) => item.id === studentId);
+  const selectedStudentRecordId = student?.id;
   const now = Date.now();
 
   useEffect(() => {
-    Promise.all([getStudents(1, ""), getAssignments()])
-      .then(([studentResponse, assignmentResponse]) => {
+    Promise.all([getStudents(1, ""), getAssignments(), getBatches()])
+      .then(([studentResponse, assignmentResponse, batchRows]) => {
         const studentRows = studentResponse.data.results;
         setStudents(studentRows);
         setAssignments(assignmentResponse.data.results);
+        setBatches(batchRows);
         if (studentRows[0]?.id) setStudentId(studentRows[0].id);
       })
       .catch(() => setLoadError("Could not load assignment data."));
@@ -48,12 +52,19 @@ export default function StudentAssignments() {
 
   const visibleAssignments = assignments.filter(
     (assignment) =>
-      student &&
-      assignment.status === "published",
+      selectedStudentRecordId !== undefined &&
+      assignment.status === "published" &&
+      assignment.batches.some((batchId) =>
+        batches.some(
+          (batch) =>
+            batch.id === batchId &&
+            batch.students?.includes(selectedStudentRecordId),
+        ),
+      ),
   );
 
   const handleSubmit = async (assignment: Assignment) => {
-    if (!student) return;
+    if (!student || student.id === undefined) return;
     const file = selectedFiles[assignment.id];
     if (!file) {
       setErrors((current) => ({
@@ -64,7 +75,7 @@ export default function StudentAssignments() {
     }
 
     try {
-      await submitAssignment(assignment.id, student.id as number, file);
+      await submitAssignment(assignment.id, student.id, file);
       const refreshed = await getAssignments();
       setAssignments(refreshed.data.results);
       setSelectedFiles((current) => {
@@ -183,7 +194,7 @@ export default function StudentAssignments() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-purple-700">
-                      {assignment.course}
+                      {assignment.course_name || "No course"}
                     </p>
                     <h2 className="mt-1 text-xl font-bold text-[#211e31]">
                       {assignment.title}

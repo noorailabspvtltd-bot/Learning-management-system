@@ -1,6 +1,8 @@
 from django.db import models
 from django.core.validators import MinValueValidator
 
+from batches.models import Batch
+from courses.models import PracticeCourse
 from students.models import Student
 
 
@@ -13,13 +15,21 @@ class Assignment(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
     instructions = models.TextField()
-    course = models.CharField(max_length=255)
-    batches = models.JSONField(default=list)
+    course = models.ForeignKey(
+        PracticeCourse,
+        related_name="assignments",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+    )
+    batches = models.ManyToManyField(Batch, related_name="assignments")
+    legacy_course_label = models.CharField(max_length=255, blank=True)
+    legacy_batch_labels = models.JSONField(default=list, blank=True)
+    legacy_links_pending = models.BooleanField(default=False)
     posting_date = models.DateTimeField()
     due_date = models.DateTimeField()
     max_marks = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
-    total_students = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -28,6 +38,16 @@ class Assignment(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def total_students(self):
+        return self.batches.aggregate(
+            count=models.Count(
+                "students",
+                filter=models.Q(students__is_active=True),
+                distinct=True,
+            )
+        )["count"]
 
 
 class AssignmentAttachment(models.Model):

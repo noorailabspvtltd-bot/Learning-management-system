@@ -54,6 +54,20 @@ Batch endpoints require an authenticated staff or superuser session. New batches
 
 Batch API access uses Django's existing session authentication. Sign in through the Django admin at `/admin/` with an existing staff account; this frontend does not provide a login or registration flow.
 
+Course and batch options are available at `/courses/` and `/batches/`.
+Assignments reference one course and one or more batches; their
+`total_students` value is calculated from the distinct active students enrolled
+in those batches.
+
+The assignment link migration preserves existing assignments and links them to
+matching `PracticeCourse.title` and `Batch.name` or `Batch.batch_code` values,
+ignoring case and surrounding whitespace. It does not create records or guess
+unknown mappings; those labels are preserved internally and marked for trainer
+repair. Blank-course assignments remain unlinked with no batches and are also
+marked for repair. The migration prints the affected IDs as warnings.
+Historical manually entered student totals are dropped; current totals use
+distinct active students in linked batches.
+
 ## Local Setup
 
 ### 1. Clone and switch to the branch
@@ -94,6 +108,7 @@ Then run:
 
 ```bash
 python manage.py migrate
+python manage.py seed_demo
 python manage.py runserver
 ```
 
@@ -111,5 +126,5 @@ backend/
 
 ## Notes for Other Modules
 
-Batch, Attendance and Assignment modules can link to students with
-`ForeignKey("students.Student")`. Please tell me before any change to the Student model so migrations don't conflict.
+Course batches link to students with a many-to-many relationship. Assignment
+submissions continue to reference students with a foreign key.

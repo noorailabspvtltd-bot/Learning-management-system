@@ -93,9 +93,20 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(enrolled, 5)
 
         self.assertEqual(Assignment.objects.count(), 2)
-        batch_names = set(Batch.objects.values_list("name", flat=True))
-        for assignment in Assignment.objects.all():
-            self.assertTrue(set(assignment.batches) <= batch_names, assignment.title)
+        python_assignment = Assignment.objects.get(title="Python Loops Exercise")
+        web_assignment = Assignment.objects.get(title="Personal Landing Page")
+        self.assertEqual(python_assignment.course.title, "Python Fundamentals")
+        self.assertEqual(web_assignment.course.title, "Web Development Basics")
+        self.assertEqual(
+            list(python_assignment.batches.values_list("batch_code", flat=True)),
+            ["DEMO-PY-01"],
+        )
+        self.assertEqual(
+            list(web_assignment.batches.values_list("batch_code", flat=True)),
+            ["DEMO-WEB-01"],
+        )
+        self.assertEqual(python_assignment.total_students, 3)
+        self.assertEqual(web_assignment.total_students, 2)
 
     def test_running_twice_does_not_duplicate_anything(self):
         run_seed()
