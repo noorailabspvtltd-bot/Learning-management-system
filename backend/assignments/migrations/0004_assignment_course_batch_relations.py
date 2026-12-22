@@ -2,28 +2,27 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
-COURSE_TITLES = {
-    "Python Fundamentals": "Python Fundamentals",
-    "Web Development": "Web Development Basics",
-    "Web Development Basics": "Web Development Basics",
-}
-
-BATCH_CODES = {
-    "Python Batch A": "DEMO-PY-01",
-    "Python Batch B": "DEMO-PY-01",
-    "Python Demo Batch": "DEMO-PY-01",
-    "Web Development Batch": "DEMO-WEB-01",
-    "Web Demo Batch": "DEMO-WEB-01",
-}
-
-
 def link_legacy_assignment_labels(apps, schema_editor):
     Assignment = apps.get_model("assignments", "Assignment")
     PracticeCourse = apps.get_model("courses", "PracticeCourse")
     Batch = apps.get_model("batches", "Batch")
     database = schema_editor.connection.alias
     unlinked_ids = []
-    pending_batch_ids = []
+    pending_ids = []
+
+    courses_by_title = {}
+    for course in PracticeCourse.objects.using(database).only("pk", "title").iterator():
+        key = course.title.strip().casefold()
+        courses_by_title.setdefault(key, []).append(course)
+
+    batches_by_label = {}
+    for batch in Batch.objects.using(database).only(
+        "pk", "name", "batch_code"
+    ).iterator():
+        for label in (batch.name, batch.batch_code):
+            key = label.strip().casefold()
+            if key:
+                batches_by_label.setdefault(key, {})[batch.pk] = batch
 
     for assignment in Assignment.objects.using(database).all().iterator():
         course_label = assignment.course.strip()
@@ -37,12 +36,14 @@ def link_legacy_assignment_labels(apps, schema_editor):
                 "repair this value before retrying."
             )
 
-        assignment.legacy_course_label = course_label
+        assignment.legacy_course_label = assignment.course
         assignment.legacy_batch_labels = batch_labels
         assignment.legacy_links_pending = False
         if not course_label:
             assignment.course_link_id = None
+            assignment.legacy_links_pending = True
             unlinked_ids.append(assignment.pk)
+            pending_ids.append(assignment.pk)
             assignment.save(
                 using=database,
                 update_fields=[
@@ -53,14 +54,8 @@ def link_legacy_assignment_labels(apps, schema_editor):
             )
             continue
 
-        course_title = COURSE_TITLES.get(course_label)
-        course = None
-        if course_title:
-            course = (
-                PracticeCourse.objects.using(database)
-                .filter(title=course_title)
-                .first()
-            )
+        course_matches = courses_by_title.get(course_label.casefold(), [])
+        course = course_matches[0] if len(course_matches) == 1 else None
         if course is None:
             assignment.legacy_links_pending = True
         else:
@@ -69,18 +64,15 @@ def link_legacy_assignment_labels(apps, schema_editor):
         linked_batches = []
         unresolved_labels = []
         for label in batch_labels:
-            batch_code = BATCH_CODES.get(label)
-            batch = None
-            if batch_code:
-                batch = Batch.objects.using(database).filter(
-                    batch_code=batch_code
-                ).first()
-            if batch is None:
+            batch_matches = list(
+                batches_by_label.get(label.strip().casefold(), {}).values()
+            )
+            if len(batch_matches) != 1:
                 unresolved_labels.append(label)
             else:
-                linked_batches.append(batch)
+                linked_batches.append(batch_matches[0])
 
-        assignment.legacy_links_pending |= bool(unresolved_labels)
+        assignment.legacy_links_pending |= not batch_labels or bool(unresolved_labels)
         assignment.save(
             using=database,
             update_fields=[
@@ -91,8 +83,8 @@ def link_legacy_assignment_labels(apps, schema_editor):
             ],
         )
         assignment.batch_links.set(linked_batches)
-        if unresolved_labels:
-            pending_batch_ids.append(assignment.pk)
+        if assignment.legacy_links_pending:
+            pending_ids.append(assignment.pk)
 
     if unlinked_ids:
         print(
@@ -100,13 +92,11 @@ def link_legacy_assignment_labels(apps, schema_editor):
             "(no course, no batches). Assignment IDs: "
             + ", ".join(str(assignment_id) for assignment_id in sorted(unlinked_ids))
         )
-    if pending_batch_ids:
+    if pending_ids:
         print(
-            "WARNING: legacy batch labels were preserved for demo-seed linking. "
+            "WARNING: assignments with unmatched legacy links need trainer repair. "
             "Assignment IDs: "
-            + ", ".join(
-                str(assignment_id) for assignment_id in sorted(pending_batch_ids)
-            )
+            + ", ".join(str(assignment_id) for assignment_id in sorted(set(pending_ids)))
         )
 
 

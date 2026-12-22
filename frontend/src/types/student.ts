@@ -8,8 +8,6 @@ export interface Student {
   gender: string;
   address: string;
   is_active: boolean;
-  batches: number[];
-  batch_names: string[];
 }
 
 export interface Paginated<T> {

@@ -54,20 +54,19 @@ Batch endpoints require an authenticated staff or superuser session. New batches
 
 Batch API access uses Django's existing session authentication. Sign in through the Django admin at `/admin/` with an existing staff account; this frontend does not provide a login or registration flow.
 
-Students can be enrolled in batches through the `batches` array of batch IDs on
-the student API. Batch and course options are available at `/batches/` and
-`/courses/`. Assignments reference one course and one or more batches; their
-`total_students` value is calculated from the distinct students enrolled in
-those batches.
+Course and batch options are available at `/courses/` and `/batches/`.
+Assignments reference one course and one or more batches; their
+`total_students` value is calculated from the distinct active students enrolled
+in those batches.
 
 The assignment link migration preserves existing assignments and links them to
-matching `PracticeCourse` and `Batch` records where the legacy labels map
-unambiguously. It does not create batches. Labels without an existing demo
-record are retained internally until `python manage.py seed_demo` creates the
-demo records and resolves the known mappings. Historical manually entered
-student totals are dropped; current totals use distinct active students in the
-linked batches. Assignments with blank legacy course labels remain unlinked
-with no batches; the migration prints their IDs as a warning.
+matching `PracticeCourse.title` and `Batch.name` or `Batch.batch_code` values,
+ignoring case and surrounding whitespace. It does not create records or guess
+unknown mappings; those labels are preserved internally and marked for trainer
+repair. Blank-course assignments remain unlinked with no batches and are also
+marked for repair. The migration prints the affected IDs as warnings.
+Historical manually entered student totals are dropped; current totals use
+distinct active students in linked batches.
 
 ## Local Setup
 

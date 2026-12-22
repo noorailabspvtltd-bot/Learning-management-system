@@ -1,5 +1,4 @@
 import os
-from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
@@ -7,7 +6,6 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
-from django.utils import timezone
 
 from accounts.models import Trainer
 from accounts.utils import get_linked_student, get_linked_trainer, get_role
@@ -117,34 +115,6 @@ class SeedDemoCommandTests(TestCase):
         run_seed()
 
         self.assertEqual(counts(), first)
-
-    def test_seed_resolves_pending_legacy_assignment_links(self):
-        run_seed()
-        now = timezone.now()
-        assignment = Assignment.objects.create(
-            title="Pending legacy assignment",
-            description="Legacy demo record",
-            instructions="Complete the exercise.",
-            course=None,
-            posting_date=now,
-            due_date=now + timedelta(days=5),
-            max_marks=50,
-            status=Assignment.Status.CLOSED,
-            legacy_course_label="Web Development",
-            legacy_batch_labels=["Web Development Batch"],
-            legacy_links_pending=True,
-        )
-
-        run_seed()
-
-        assignment.refresh_from_db()
-        self.assertEqual(assignment.course.title, "Web Development Basics")
-        self.assertEqual(
-            list(assignment.batches.values_list("batch_code", flat=True)),
-            ["DEMO-WEB-01"],
-        )
-        self.assertFalse(assignment.legacy_links_pending)
-        self.assertEqual(assignment.status, Assignment.Status.CLOSED)
 
     def test_rerun_updates_the_password(self):
         run_seed()

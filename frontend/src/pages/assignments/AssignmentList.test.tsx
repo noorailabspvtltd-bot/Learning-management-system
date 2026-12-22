@@ -31,6 +31,7 @@ const unlinkedAssignment: Assignment = {
   status: "draft",
   attachments: [],
   total_students: 0,
+  legacy_links_pending: true,
   submissions: [],
 };
 
@@ -58,6 +59,7 @@ describe("AssignmentList", () => {
 
     expect(await screen.findByText("No course")).toBeInTheDocument();
     expect(screen.getByText("No batches")).toBeInTheDocument();
+    expect(screen.getByText("Needs links")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Edit Legacy assignment" }),
     ).toHaveAttribute("href", "/trainer/assignments/2/edit");

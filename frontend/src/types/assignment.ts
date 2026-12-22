@@ -34,12 +34,18 @@ export interface Assignment {
   status: AssignmentStatus;
   attachments: AssignmentAttachment[];
   total_students: number;
+  legacy_links_pending: boolean;
   submissions: AssignmentSubmission[];
 }
 
 export type AssignmentDraft = Omit<
   Assignment,
-  "id" | "course_name" | "batch_names" | "total_students" | "submissions"
+  | "id"
+  | "course_name"
+  | "batch_names"
+  | "total_students"
+  | "legacy_links_pending"
+  | "submissions"
 >;
 
 export interface MockStudent {

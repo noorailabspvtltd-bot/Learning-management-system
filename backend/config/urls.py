@@ -13,7 +13,6 @@ urlpatterns = [
     path("api/", include("accounts.urls")),
     path("api/", include("courses.urls")),
     path("api/", include("students.urls")),
-    path("api/", include("courses.urls")),
     path("api/", include("assignments.urls")),
     path("api/", include("batches.urls")),
     path("api/", include("attendance.urls")),

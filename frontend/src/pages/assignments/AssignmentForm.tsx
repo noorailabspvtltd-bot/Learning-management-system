@@ -43,6 +43,7 @@ export default function AssignmentForm() {
   const [maxMarks, setMaxMarks] = useState("100");
   const [status, setStatus] = useState<AssignmentStatus>("draft");
   const [attachments, setAttachments] = useState<AssignmentAttachment[]>([]);
+  const [legacyLinksPending, setLegacyLinksPending] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [existingStatus, setExistingStatus] = useState<AssignmentStatus>("draft");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -89,6 +90,7 @@ export default function AssignmentForm() {
         setStatus(data.status);
         setExistingStatus(data.status);
         setAttachments(data.attachments);
+        setLegacyLinksPending(data.legacy_links_pending);
       })
       .catch(() => setFormError("Assignment not found or could not be loaded."));
   }, [assignmentId]);
@@ -195,6 +197,15 @@ export default function AssignmentForm() {
       <p className="mb-6 text-sm text-[#6c6680]">
         Add the details students need, then choose when and where it is assigned.
       </p>
+
+      {legacyLinksPending && (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          This assignment needs a course and batch. Choose both to clear this warning.
+        </p>
+      )}
 
       <form
         onSubmit={handleSubmit}

@@ -150,7 +150,10 @@ class AssignmentAPITests(APITestCase):
 
     def test_assignment_without_links_serializes_null_course_and_empty_batches(self):
         self.assignment.course = None
-        self.assignment.save(update_fields=["course"])
+        self.assignment.legacy_links_pending = True
+        self.assignment.save(
+            update_fields=["course", "legacy_links_pending"]
+        )
         self.assignment.batches.clear()
 
         response = self.client.get(
@@ -162,6 +165,58 @@ class AssignmentAPITests(APITestCase):
         self.assertIsNone(response.data["course_name"])
         self.assertEqual(response.data["batches"], [])
         self.assertEqual(response.data["batch_names"], [])
+        self.assertTrue(response.data["legacy_links_pending"])
+
+    def test_create_rejects_cancelled_batches(self):
+        self.mismatched_batch.status = Batch.Status.CANCELLED
+        self.mismatched_batch.save(update_fields=["status"])
+        now = timezone.now()
+        response = self.client.post(
+            self.list_url,
+            {
+                "title": "Cancelled batch assignment",
+                "description": "Test",
+                "instructions": "Test",
+                "course": self.course.pk,
+                "batches": [self.mismatched_batch.pk],
+                "posting_date": now.isoformat(),
+                "due_date": (now + timedelta(days=3)).isoformat(),
+                "max_marks": 20,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("batches", response.data)
+
+    def test_update_rejects_assignments_linked_to_cancelled_batches(self):
+        self.mismatched_batch.status = Batch.Status.CANCELLED
+        self.mismatched_batch.save(update_fields=["status"])
+        self.assignment.batches.set([self.mismatched_batch])
+
+        response = self.client.patch(
+            reverse("assignment-detail", args=[self.assignment.pk]),
+            {"title": "Edited assignment"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("batches", response.data)
+
+    def test_updating_pending_assignment_links_clears_flag(self):
+        self.assignment.course = None
+        self.assignment.legacy_links_pending = True
+        self.assignment.save(update_fields=["course", "legacy_links_pending"])
+        self.assignment.batches.clear()
+
+        response = self.client.patch(
+            reverse("assignment-detail", args=[self.assignment.pk]),
+            {"course": self.course.pk, "batches": [self.batch.pk]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["legacy_links_pending"])
 
     def test_student_outside_assigned_batches_cannot_submit(self):
         self.assignment.status = Assignment.Status.PUBLISHED
@@ -222,7 +277,7 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
         ("batches", "0003_batch_students"),
         ("courses", "0004_lessonprogress"),
     ]
-    migrate_to = [("assignments", "0004_assignment_course_batch_relations")]
+    migrate_to = [("assignments", "0005_flag_unlinked_assignments_pending")]
 
     def setUp(self):
         super().setUp()
@@ -233,11 +288,11 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
         OldCourse = old_apps.get_model("courses", "PracticeCourse")
         OldBatch = old_apps.get_model("batches", "Batch")
         OldCourse.objects.create(title="Python Fundamentals")
-        OldCourse.objects.create(title="Web Development Basics")
+        OldCourse.objects.create(title="Data Science")
         today = date.today()
         OldBatch.objects.create(
-            name="Python Demo Batch",
-            batch_code="DEMO-PY-01",
+            name="DS Morning",
+            batch_code="DS-MORN",
             start_date=today,
             end_date=today + timedelta(days=90),
         )
@@ -246,19 +301,19 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
             title="Legacy labels",
             description="Keep the existing assignment",
             instructions="Use the original labels exactly.",
-            course="Python Fundamentals",
-            batches=["Python Batch A", "Python Batch B"],
+            course="  DATA SCIENCE  ",
+            batches=[" ds morning "],
             posting_date=now,
             due_date=now + timedelta(days=5),
             max_marks=50,
             total_students=4,
         ).pk
         self.pending_assignment_id = OldAssignment.objects.create(
-            title="Pending web batch",
+            title="Pending fake batch labels",
             description="Keep the existing assignment",
-            instructions="Link this after the demo batch is seeded.",
-            course="Web Development",
-            batches=["Web Development Batch"],
+            instructions="Unknown batch labels need trainer repair.",
+            course="Python Fundamentals",
+            batches=["Python Batch A", "Python Batch B"],
             posting_date=now,
             due_date=now + timedelta(days=5),
             max_marks=40,
@@ -282,7 +337,7 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
         executor.migrate(executor.loader.graph.leaf_nodes())
         super().tearDown()
 
-    def test_legacy_links_map_to_real_records_and_preserve_unresolved_labels(self):
+    def test_legacy_links_match_generically_and_preserve_unresolved_labels(self):
         executor = MigrationExecutor(connection)
         output = StringIO()
         with redirect_stdout(output):
@@ -294,28 +349,30 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
         Assignment = apps.get_model("assignments", "Assignment")
         assignment = Assignment.objects.get(title="Legacy labels")
 
-        self.assertEqual(assignment.course.title, "Python Fundamentals")
+        self.assertEqual(assignment.course.title, "Data Science")
         self.assertEqual(
             list(assignment.batches.order_by("name").values_list("name", flat=True)),
-            ["Python Demo Batch"],
+            ["DS Morning"],
         )
         self.assertEqual(
             sum(batch.students.count() for batch in assignment.batches.all()), 0
         )
         self.assertEqual(
             assignment.legacy_batch_labels,
-            ["Python Batch A", "Python Batch B"],
+            [" ds morning "],
         )
+        self.assertEqual(assignment.legacy_course_label, "  DATA SCIENCE  ")
         self.assertFalse(assignment.legacy_links_pending)
         self.assertNotIn(
             "total_students", [field.name for field in Assignment._meta.fields]
         )
 
         pending_assignment = Assignment.objects.get(pk=self.pending_assignment_id)
-        self.assertEqual(pending_assignment.course.title, "Web Development Basics")
+        self.assertEqual(pending_assignment.course.title, "Python Fundamentals")
         self.assertEqual(pending_assignment.batches.count(), 0)
         self.assertEqual(
-            pending_assignment.legacy_batch_labels, ["Web Development Batch"]
+            pending_assignment.legacy_batch_labels,
+            ["Python Batch A", "Python Batch B"],
         )
         self.assertTrue(pending_assignment.legacy_links_pending)
 
@@ -323,3 +380,4 @@ class AssignmentLinkMigrationTests(TransactionTestCase):
         self.assertIsNone(empty_assignment.course_id)
         self.assertEqual(empty_assignment.batches.count(), 0)
         self.assertEqual(empty_assignment.status, "closed")
+        self.assertTrue(empty_assignment.legacy_links_pending)

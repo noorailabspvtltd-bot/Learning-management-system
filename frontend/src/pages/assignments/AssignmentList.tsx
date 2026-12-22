@@ -174,6 +174,11 @@ export default function AssignmentList() {
                     >
                       {assignment.status}
                     </span>
+                    {assignment.legacy_links_pending && (
+                      <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                        Needs links
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-sm font-medium text-purple-700">
                     {assignment.course_name || "No course"}

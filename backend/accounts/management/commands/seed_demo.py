@@ -82,20 +82,6 @@ BATCHES = [
     },
 ]
 
-LEGACY_BATCH_CODES = {
-    "Python Batch A": "DEMO-PY-01",
-    "Python Batch B": "DEMO-PY-01",
-    "Python Demo Batch": "DEMO-PY-01",
-    "Web Development Batch": "DEMO-WEB-01",
-    "Web Demo Batch": "DEMO-WEB-01",
-}
-
-LEGACY_COURSE_TITLES = {
-    "Python Fundamentals": "Python Fundamentals",
-    "Web Development": "Web Development Basics",
-    "Web Development Basics": "Web Development Basics",
-}
-
 ASSIGNMENTS = [
     {
         "title": "Python Loops Exercise",
@@ -143,14 +129,14 @@ class Command(BaseCommand):
                 user = self._user(username, first, last, groups[STUDENT], password)
                 students[username] = self._student(user)
 
-            for data in COURSES:
-                self._course(data)
+            courses = {data["title"]: self._course(data) for data in COURSES}
 
             batches = {data["batch_code"]: self._batch(data, students) for data in BATCHES}
-            self._link_legacy_assignments(batches)
 
             for data in ASSIGNMENTS:
-                self._assignment(data, batches[data["batch_code"]])
+                self._assignment(
+                    data, batches[data["batch_code"]], courses[data["course"]]
+                )
 
         summary = ", ".join(f"{name}: {count} new" for name, count in self.created.items())
         self.stdout.write(self.style.SUCCESS(f"Demo data ready ({summary})."))
@@ -252,13 +238,12 @@ class Command(BaseCommand):
         self._count("batches", created)
         return batch
 
-    def _assignment(self, data, batch):
+    def _assignment(self, data, batch, course):
         # Titles are not unique in the model either: an existing one is left as it is.
         if Assignment.objects.filter(title=data["title"]).exists():
             self._count("assignments", False)
             return
         now = timezone.now()
-        course = PracticeCourse.objects.get(title=data["course"])
         assignment = Assignment.objects.create(
             title=data["title"],
             description=data["description"],
@@ -271,40 +256,3 @@ class Command(BaseCommand):
         )
         assignment.batches.set([batch])
         self._count("assignments", True)
-
-    def _link_legacy_assignments(self, batches):
-        for assignment in Assignment.objects.filter(
-            legacy_links_pending=True
-        ).prefetch_related("batches"):
-            course_label = assignment.legacy_course_label
-            batch_labels = assignment.legacy_batch_labels
-
-            course = None
-            if course_label:
-                course_title = LEGACY_COURSE_TITLES.get(course_label)
-                if course_title:
-                    course = PracticeCourse.objects.filter(title=course_title).first()
-                if course is None:
-                    continue
-                assignment.course = course
-
-            resolved_batches = []
-            unresolved_labels = []
-            for label in batch_labels:
-                code = LEGACY_BATCH_CODES.get(label)
-                batch = batches.get(code) if code else None
-                if batch is None:
-                    unresolved_labels.append(label)
-                else:
-                    resolved_batches.append(batch)
-            if batch_labels:
-                assignment.batches.add(*resolved_batches)
-            if not unresolved_labels:
-                assignment.legacy_links_pending = False
-
-            assignment.save(
-                update_fields=[
-                    "course",
-                    "legacy_links_pending",
-                ]
-            )

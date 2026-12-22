@@ -24,7 +24,7 @@ const navItems = [
   { label: "Courses", path: "/courses", icon: GraduationCap },
   { label: "Live Classes", path: "/live-classes", icon: Video },
   { label: "Students", path: "/students", icon: Users },
-  { label: "Assignments", path: "/trainer/assignments", icon: ClipboardList },
+  { label: "Assignments", path: "/assignments", icon: ClipboardList },
   { label: "Assessments", path: "/assessments", icon: BarChart3 },
   { label: "Attendance", path: "/attendance", icon: CheckSquare },
   { label: "Reports", path: "/reports", icon: PieChart },
