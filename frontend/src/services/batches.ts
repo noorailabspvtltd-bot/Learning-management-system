@@ -1,7 +1,7 @@
 import type { AxiosResponse } from 'axios'
-import api from './api'
+import api from '../api/client'
 import type { Batch, BatchStatus, CreateBatchPayload, PaginatedResponse } from '../types/batch'
-export { getApiErrorMessage } from './api'
+export { getApiErrorMessage } from '../api/client'
 
 export async function getBatches(signal?: AbortSignal): Promise<Batch[]> {
   const batches: Batch[] = []

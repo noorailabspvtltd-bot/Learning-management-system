@@ -1,7 +1,6 @@
 import { ClipboardCheck, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Layout from "../../components/Layout";
 import {
   closeAssignment,
   deleteAssignment,
@@ -81,7 +80,7 @@ export default function AssignmentList() {
   };
 
   return (
-    <Layout>
+    <>
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
@@ -92,7 +91,7 @@ export default function AssignmentList() {
           </p>
         </div>
         <Link
-          to="/assignments/new"
+          to="/trainer/assignments/new"
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-4 text-sm font-semibold text-white shadow-[0_5px_14px_rgba(126,34,206,0.18)] transition hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-200"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.5} />
@@ -209,7 +208,7 @@ export default function AssignmentList() {
 
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#f0edf5] pt-4">
                 <Link
-                  to={`/assignments/${assignment.id}/submissions`}
+                  to={`/trainer/assignments/${assignment.id}/submissions`}
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-purple-50 px-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-100"
                 >
                   <ClipboardCheck aria-hidden="true" size={16} />
@@ -217,7 +216,7 @@ export default function AssignmentList() {
                 </Link>
                 <Link
                   aria-label={`Edit ${assignment.title}`}
-                  to={`/assignments/${assignment.id}/edit`}
+                  to={`/trainer/assignments/${assignment.id}/edit`}
                   className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[#625d72] transition hover:bg-[#f7f4fc]"
                 >
                   <Pencil aria-hidden="true" size={15} />
@@ -248,6 +247,6 @@ export default function AssignmentList() {
           ))}
         </div>
       )}
-    </Layout>
+    </>
   );
 }

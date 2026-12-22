@@ -65,8 +65,6 @@ describe("AttendancePage", () => {
 
   it("renders API values and requests session data when its tab is opened", async () => {
     render(<BrowserRouter><AttendancePage /></BrowserRouter>);
-    expect(screen.getByRole("link", { name: "My Attendance" }))
-      .toHaveAttribute("href", "/attendance/student");
     expect(await screen.findByText("Python for Data Analysis")).toBeInTheDocument();
     expect(screen.getAllByText("50%")).toHaveLength(2);
     fireEvent.click(screen.getByRole("tab", { name: "Session-wise" }));

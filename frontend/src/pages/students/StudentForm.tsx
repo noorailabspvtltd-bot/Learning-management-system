@@ -18,7 +18,6 @@ import {
   updateStudent,
 } from "../../api/studentApi";
 import type { Student } from "../../types/student";
-import Layout from "../../components/Layout";
 
 const empty: Student = {
   first_name: "",
@@ -78,7 +77,7 @@ export default function StudentForm() {
       const data = { ...form, date_of_birth: form.date_of_birth || null };
       if (id) await updateStudent(id, data);
       else await createStudent(data);
-      navigate("/students");
+      navigate("/admin/students");
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const detail = err.response?.data;
@@ -92,10 +91,10 @@ export default function StudentForm() {
   };
 
   return (
-    <Layout>
+    <>
       <div className="mx-auto max-w-5xl">
         <Link
-          to="/students"
+          to="/admin/students"
           className="mb-6 inline-flex items-center gap-2 rounded-lg py-1 text-sm font-semibold text-[#716b82] transition hover:text-[#315fd1]"
         >
           <ArrowLeft aria-hidden="true" size={17} />
@@ -142,7 +141,7 @@ export default function StudentForm() {
             ) : loadError ? (
               <div role="alert" className="flex flex-col items-start gap-4 rounded-xl border border-[#dfe6f5] bg-[#f8faff] p-6 text-sm text-[#514d64]">
                 <p>{loadError}</p>
-                <Link to="/students" className="font-semibold text-[#315fd1] hover:underline">
+                <Link to="/admin/students" className="font-semibold text-[#315fd1] hover:underline">
                   Return to student list
                 </Link>
               </div>
@@ -288,7 +287,7 @@ export default function StudentForm() {
                 <div className="student-form-footer">
                   <p className="text-xs text-[#928ca0]">You can update student details at any time.</p>
                   <div className="student-form-actions">
-                    <Link to="/students" className="student-form-button">
+                    <Link to="/admin/students" className="student-form-button">
                       Cancel
                     </Link>
                     <button
@@ -306,6 +305,6 @@ export default function StudentForm() {
           </div>
         </form>
       </div>
-    </Layout>
+    </>
   );
 }

@@ -7,7 +7,6 @@ import { CourseWise, MonthlyReportView, SessionWise } from "./components/Attenda
 import CalendarCard from "./components/CalendarCard";
 import RecentSessions from "./components/RecentSessions";
 import { useAttendanceDashboard, type AttendanceTab } from "./useAttendanceDashboard";
-import Layout from "../../../components/Layout";
 import "./AttendancePage.css";
 
 function LoadingDashboard() {
@@ -88,7 +87,7 @@ function AttendancePage() {
   };
 
   return (
-    <Layout role="student">
+    <>
       <div className="student-attendance">
         <main className="page-content" id="attendance">
           <div className="page-heading">
@@ -194,7 +193,7 @@ function AttendancePage() {
           )}
         </main>
       </div>
-    </Layout>
+    </>
   );
 }
 

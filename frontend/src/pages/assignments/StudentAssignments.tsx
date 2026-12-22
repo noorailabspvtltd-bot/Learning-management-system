@@ -1,7 +1,6 @@
 import { ArrowLeft, Download, UploadCloud } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Layout from "../../components/Layout";
 import { getAssignments, submitAssignment } from "../../api/assignmentApi";
 import { getStudents } from "../../api/studentApi";
 import type { Student } from "../../types/student";
@@ -88,7 +87,7 @@ export default function StudentAssignments() {
   };
 
   return (
-    <Layout role="student">
+    <>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
@@ -99,7 +98,7 @@ export default function StudentAssignments() {
           </p>
         </div>
         <Link
-          to="/assignments"
+          to="/trainer/assignments"
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e5def8] bg-white px-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-50"
         >
           <ArrowLeft aria-hidden="true" size={16} />
@@ -335,6 +334,6 @@ export default function StudentAssignments() {
             );
           })}
       </div>
-    </Layout>
+    </>
   );
 }

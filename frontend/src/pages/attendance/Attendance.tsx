@@ -1,7 +1,6 @@
 
 import { Download, Users, CheckCircle, XCircle, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import Layout from "../../components/Layout";
 import AttendanceTable from "../../components/attendance/AttendanceTable";
 import { exportAttendance, getAttendanceDashboard, getAttendanceReport, getBatches } from "../../api/attendanceApi";
 import type { AttendanceDashboard, AttendanceReportRow, BatchOption } from "../../types/attendance";
@@ -70,7 +69,7 @@ export default function Attendance() {
   };
 
   return (
-    <Layout>
+    <>
       <h1 className="mb-7 text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
         Attendance
       </h1>
@@ -192,7 +191,7 @@ export default function Attendance() {
         </p>
       )}
       <AttendanceTable students={students} loading={loading} error={error} />
-    </Layout>
+    </>
   );
 }
                           

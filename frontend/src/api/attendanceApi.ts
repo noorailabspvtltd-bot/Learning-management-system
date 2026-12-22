@@ -4,7 +4,7 @@ import type {
   BatchOption,
   Paginated,
 } from "../types/attendance";
-import { api } from "./api";
+import api from "./client";
 
 const responseCache = new Map<string, { expires: number; value: unknown }>();
 
