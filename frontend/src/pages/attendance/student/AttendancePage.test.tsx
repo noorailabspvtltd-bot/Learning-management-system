@@ -15,8 +15,16 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(),
 }));
 
+vi.mock("../../../auth/useAuth", () => ({
+  useAuth: () => ({ login: mocks.login }),
+}));
+
 vi.mock("./api", () => ({
-  attendanceApi: mocks,
+  attendanceApi: {
+    summary: mocks.summary, me: mocks.me, calendar: mocks.calendar, courses: mocks.courses,
+    recent: mocks.recent, sessions: mocks.sessions, monthlyReport: mocks.monthlyReport,
+    export: mocks.export,
+  },
   ApiError: class ApiError extends Error {
     readonly status: number;
 
@@ -77,6 +85,19 @@ describe("AttendancePage", () => {
     render(<BrowserRouter><AttendancePage /></BrowserRouter>);
     expect(await screen.findByText("Service unavailable")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText("Python for Data Analysis")).toBeInTheDocument();
+  });
+
+  it("shows the shared login form on 401 and signs in with useAuth", async () => {
+    const { ApiError } = await import("./api");
+    mocks.summary.mockRejectedValueOnce(new ApiError("Not signed in", 401));
+    mocks.login.mockResolvedValue(undefined);
+    render(<BrowserRouter><AttendancePage /></BrowserRouter>);
+    expect(await screen.findByText("Sign in to view attendance")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "student1" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(mocks.login).toHaveBeenCalledWith("student1", "secret-pass"));
     expect(await screen.findByText("Python for Data Analysis")).toBeInTheDocument();
   });
 });

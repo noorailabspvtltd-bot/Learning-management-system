@@ -1,26 +1,16 @@
-from rest_framework.permissions import BasePermission, SAFE_METHODS
+"""Attendance permissions, built on the shared roles in ``accounts.permissions``.
 
-from .models import StudentPortalProfile
+- Trainer side (sessions, marking, dashboard, report, export): admins and trainers.
+- Student side (``/api/attendance/summary/`` and the other "my attendance" views):
+  a logged-in student with a linked, active ``Student`` record (``IsStudent``).
+"""
 
-
-class AttendancePermission(BasePermission):
-    def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
-            return False
-        if request.method in SAFE_METHODS:
-            return True
-        return request.user.is_staff or request.user.is_superuser
+from accounts.permissions import IsAdminOrTrainer, IsStudent
 
 
-class HasStudentPortalProfile(BasePermission):
-    message = "A linked student profile is required to view attendance."
+class AttendancePermission(IsAdminOrTrainer):
+    message = "Administrator or trainer access is required for attendance management."
 
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and StudentPortalProfile.objects.filter(
-                user=request.user,
-                student__is_active=True,
-            ).exists()
-        )
+
+class IsAttendanceStudent(IsStudent):
+    message = "A linked active student account is required to view attendance."

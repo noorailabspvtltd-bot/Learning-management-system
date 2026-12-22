@@ -3,22 +3,17 @@ import csv
 import io
 from datetime import date
 
-from django.contrib.auth import authenticate, login, logout
 from django.http import HttpResponse
-from django.middleware.csrf import get_token
-from django.utils.decorators import method_decorator
 from django.utils.timezone import localdate
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from openpyxl import Workbook
-from rest_framework import generics, status, viewsets
+from rest_framework import generics, viewsets
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Attendance, StudentPortalProfile
+from .models import StudentPortalProfile
 from .pagination import AttendancePagination
-from .permissions import HasStudentPortalProfile
+from .permissions import IsAttendanceStudent
 from .serializers import (
     StudentAttendanceRecordSerializer,
     StudentBatchAttendanceSerializer,
@@ -36,70 +31,23 @@ from .student_services import (
 )
 
 
-class StudentCsrfTokenView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    @method_decorator(ensure_csrf_cookie)
-    def get(self, request):
-        return Response({"csrfToken": get_token(request)})
-
-
-class StudentSessionLoginView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    @method_decorator(csrf_protect)
-    def post(self, request):
-        username = request.data.get("username", "")
-        password = request.data.get("password", "")
-        if not isinstance(username, str) or not isinstance(password, str):
-            return Response(
-                {"detail": "Username and password must be strings."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        user = authenticate(request, username=username, password=password)
-        if user is None:
-            return Response(
-                {"detail": "Invalid username or password."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if not StudentPortalProfile.objects.filter(
-            user=user,
-            student__is_active=True,
-        ).exists():
-            return Response(
-                {"detail": "This account is not linked to an active student."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        login(request, user)
-        return Response({"detail": "Signed in."})
-
-
-class StudentSessionLogoutView(APIView):
-    permission_classes = [HasStudentPortalProfile]
-
-    @method_decorator(csrf_protect)
-    def post(self, request):
-        logout(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
 class CurrentStudentView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         student = student_for_user(request.user)
+        # Older students may still have a number from the legacy portal profile.
+        profile = StudentPortalProfile.objects.filter(student=student).first()
         return Response(
             {
                 "name": f"{student.first_name} {student.last_name}".strip(),
-                "student_number": student.portal_profile.student_number,
+                "student_number": profile.student_number if profile else f"STU-{student.id:04d}",
             }
         )
 
 
 class StudentAttendanceSummaryView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         student = student_for_user(request.user)
@@ -119,7 +67,7 @@ class StudentAttendanceSummaryView(APIView):
 
 
 class StudentAttendanceCalendarView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         year, month, start, end = month_range(request.query_params)
@@ -149,7 +97,7 @@ class StudentAttendanceCalendarView(APIView):
 
 
 class StudentBatchWiseAttendanceView(generics.ListAPIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
     serializer_class = StudentBatchAttendanceSerializer
     pagination_class = AttendancePagination
 
@@ -168,7 +116,7 @@ class StudentBatchWiseAttendanceView(generics.ListAPIView):
 
 
 class StudentSessionWiseAttendanceView(generics.ListAPIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
     serializer_class = StudentAttendanceRecordSerializer
     pagination_class = AttendancePagination
 
@@ -178,7 +126,7 @@ class StudentSessionWiseAttendanceView(generics.ListAPIView):
 
 
 class StudentRecentAttendanceView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         try:
@@ -192,7 +140,7 @@ class StudentRecentAttendanceView(APIView):
 
 
 class StudentMonthlyReportView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         year, month, start, end = month_range(request.query_params)
@@ -232,7 +180,7 @@ class StudentMonthlyReportView(APIView):
 
 
 class StudentAttendanceRecordViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
     serializer_class = StudentAttendanceRecordSerializer
     pagination_class = AttendancePagination
 
@@ -242,7 +190,7 @@ class StudentAttendanceRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class StudentAttendanceExportView(APIView):
-    permission_classes = [HasStudentPortalProfile]
+    permission_classes = [IsAttendanceStudent]
 
     def get(self, request):
         export_format = request.query_params.get("format", "csv").lower()

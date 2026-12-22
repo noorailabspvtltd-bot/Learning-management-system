@@ -3,20 +3,20 @@ from datetime import date
 
 from django.db.models import Count, Q
 from django.utils.timezone import localdate
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from batches.models import Batch
 
-from .models import Attendance, Session, StudentPortalProfile
+from accounts.utils import get_linked_student
+
+from .models import Attendance, Session
 
 
 def student_for_user(user):
-    try:
-        return user.student_portal_profile.student
-    except StudentPortalProfile.DoesNotExist as exc:
-        raise ValidationError(
-            {"detail": "A linked student profile is required to view attendance."}
-        ) from exc
+    student = get_linked_student(user)
+    if student is None:
+        raise PermissionDenied("A linked active student account is required to view attendance.")
+    return student
 
 
 def student_sessions(student):

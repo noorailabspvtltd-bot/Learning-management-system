@@ -24,7 +24,7 @@ class BatchViewSet(viewsets.ModelViewSet):
             and not user.groups.filter(name="TRAINER").exists()
             and user.groups.filter(name="STUDENT").exists()
         ):
-            queryset = queryset.filter(students__portal_profile__user=user)
+            queryset = queryset.filter(students__user=user)
         return queryset
 
     def get_permissions(self):

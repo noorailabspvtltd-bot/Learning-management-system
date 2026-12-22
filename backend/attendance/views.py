@@ -5,7 +5,6 @@ from django.utils import timezone
 from openpyxl import Workbook
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -79,7 +78,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
 
 
 class AttendanceDashboardView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AttendancePermission]
 
     def get(self, request):
         month = parse_month(request.query_params.get("month"))
@@ -88,7 +87,7 @@ class AttendanceDashboardView(APIView):
 
 
 class AttendanceReportView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AttendancePermission]
 
     def get(self, request):
         month = parse_month(request.query_params.get("month"))
@@ -137,7 +136,7 @@ class AttendanceBulkView(APIView):
 
 
 class AttendanceExportView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AttendancePermission]
 
     def get(self, request):
         month = parse_month(request.query_params.get("month"))

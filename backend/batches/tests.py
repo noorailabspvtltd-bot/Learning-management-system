@@ -4,7 +4,6 @@ from django.contrib.auth.models import Group
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from attendance.models import StudentPortalProfile
 from .models import Batch
 from students.models import Student
 
@@ -96,11 +95,7 @@ class BatchPermissionTests(APITestCase):
             first_name="Roster",
             last_name="Student",
             email="roster-batch@example.com",
-        )
-        StudentPortalProfile.objects.create(
             user=student_user,
-            student=student,
-            student_number="ROSTER-001"
         )
         rostered = Batch.objects.create(
             name="Rostered Batch",
