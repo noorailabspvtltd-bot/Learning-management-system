@@ -1,15 +1,17 @@
 # React + TypeScript + Vite
 
-## LMS: portals and dev login
+## LMS: portals and login
 
 The app has three portals, each with its own layout and route file:
 `/admin` (`src/routes/adminRoutes.tsx`), `/trainer` (`trainerRoutes.tsx`) and `/student` (`studentRoutes.tsx`).
 All API calls go through `src/api/client.ts`. Use `useAuth()` from `src/auth/useAuth.ts` for the logged-in user.
 
+Everyone signs in at `/login` and lands in the portal for their role. `<RequireRole roles={[...]}>` (`src/auth/RequireRole.tsx`) protects each portal.
+For local logins, see "Demo logins" in the root `README.md`.
+
 Optional `frontend/.env.local` keys:
 
 - `VITE_API_BASE_URL` (default `/api`, proxied to Django by `npm run dev`)
-- `VITE_DEV_ROLE`: **TEMP** fake logged-in user for `npm run dev` only (`ADMIN`, `TRAINER` or `STUDENT`), until the login page lands.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

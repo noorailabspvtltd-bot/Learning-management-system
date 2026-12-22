@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router-dom";
+import RequireRole from "../auth/RequireRole";
 import AdminLayout from "../layouts/AdminLayout";
 import CourseManagement from "../modules/course-management/CourseManagement";
 import AdminDashboard from "../pages/dashboards/AdminDashboard";
@@ -10,7 +11,7 @@ import TrainersPlaceholder from "../pages/trainers/TrainersPlaceholder";
 
 export const adminRoutes: RouteObject = {
   path: "/admin",
-  element: <AdminLayout />,
+  element: <RequireRole roles={["ADMIN"]}><AdminLayout /></RequireRole>,
   children: [
     { index: true, element: <AdminDashboard /> },
     { path: "students", element: <StudentList /> },
