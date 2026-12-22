@@ -1,7 +1,7 @@
 import { BrowserRouter, useRoutes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import HomeRedirect from "./pages/HomeRedirect";
-import LoginPage from "./pages/LoginPage";
+import LoginPage from "./pages/login/LoginPage";
 import NotFound from "./pages/NotFound";
 import { adminRoutes } from "./routes/adminRoutes";
 import { studentRoutes } from "./routes/studentRoutes";
