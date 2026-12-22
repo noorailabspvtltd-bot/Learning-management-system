@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router-dom";
+import RequireRole from "../auth/RequireRole";
 import TrainerLayout from "../layouts/TrainerLayout";
 import CourseManagement from "../modules/course-management/CourseManagement";
 import AssessmentList from "../pages/assessments/AssessmentList";
@@ -11,7 +12,7 @@ import { MyBatchesPage } from "../pages/MyBatchesPage";
 
 export const trainerRoutes: RouteObject = {
   path: "/trainer",
-  element: <TrainerLayout />,
+  element: <RequireRole roles={["TRAINER"]}><TrainerLayout /></RequireRole>,
   children: [
     { index: true, element: <TrainerDashboard /> },
     // The batches page styles are scoped under .dashboard-shell (from DashboardLayout).

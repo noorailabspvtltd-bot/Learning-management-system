@@ -1,9 +1,10 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { client } from "../api/client";
 import { AuthProvider } from "./AuthContext";
+import { NoRoleError } from "./NoRoleError";
 import { tokenStorage } from "./tokenStorage";
 import type { AuthContextValue, AuthUser } from "./types";
 import { useAuth } from "./useAuth";
@@ -42,7 +43,6 @@ function renderWithAuth() {
 
 describe("AuthContext", () => {
   beforeEach(() => {
-    vi.stubEnv("VITE_DEV_ROLE", "");
     localStorage.clear();
     adapter = vi.fn<AxiosAdapter>(async (config) => {
       if (config.url === "/auth/token/") return ok(config, { access: "access-1", refresh: "refresh-1" });
@@ -55,7 +55,6 @@ describe("AuthContext", () => {
   afterEach(() => {
     cleanup();
     client.defaults.adapter = originalAdapter;
-    vi.unstubAllEnvs();
   });
 
   it("login stores the tokens and sets the user", async () => {
@@ -98,6 +97,16 @@ describe("AuthContext", () => {
     expect(adapter.mock.calls[0][0].url).toBe("/auth/me/");
   });
 
+  it("keeps the tokens when the server cannot be reached on page load", async () => {
+    tokenStorage.setTokens("access-1", "refresh-1");
+    adapter.mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+
+    renderWithAuth();
+
+    expect(await screen.findByText("signed out")).toBeInTheDocument();
+    expect(tokenStorage.getAccess()).toBe("access-1");
+  });
+
   it("does not call /me when there is no token", () => {
     renderWithAuth();
 
@@ -105,13 +114,18 @@ describe("AuthContext", () => {
     expect(adapter).not.toHaveBeenCalled();
   });
 
-  it("uses the TEMP dev role when VITE_DEV_ROLE is set", async () => {
-    vi.stubEnv("VITE_DEV_ROLE", "ADMIN");
-
+  it("does not log in a user without a role", async () => {
+    adapter.mockImplementation(async (config) =>
+      config.url === "/auth/me/"
+        ? ok(config, { ...trainer, role: null })
+        : ok(config, { access: "access-1", refresh: "refresh-1" }),
+    );
     renderWithAuth();
 
-    await waitFor(() => expect(auth.role).toBe("ADMIN"));
-    expect(adapter).not.toHaveBeenCalled();
+    await act(() => expect(auth.login("norole", "secret")).rejects.toBeInstanceOf(NoRoleError));
+
+    expect(auth.user).toBeNull();
+    expect(tokenStorage.getAccess()).toBeNull();
   });
 
   it("logs out when the API client cannot refresh the token", async () => {
@@ -128,21 +142,5 @@ describe("AuthContext", () => {
 
     expect(auth.user).toBeNull();
     expect(tokenStorage.getAccess()).toBeNull();
-  });
-
-  it("keeps the TEMP dev user when a request gets a 401", async () => {
-    vi.stubEnv("VITE_DEV_ROLE", "TRAINER");
-    renderWithAuth();
-    await waitFor(() => expect(auth.role).toBe("TRAINER"));
-    adapter.mockImplementation(async (config) => {
-      const response = { data: {}, status: 401, statusText: "Unauthorized", headers: {}, config };
-      throw new AxiosError("Unauthorized", "ERR_BAD_REQUEST", config, null, response);
-    });
-
-    await act(async () => {
-      await client.get("/batches/").catch(() => {});
-    });
-
-    expect(auth.role).toBe("TRAINER");
   });
 });

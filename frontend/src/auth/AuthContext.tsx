@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { client, setAuthFailureHandler, TOKEN_URL } from "../api/client";
 import { AuthContext } from "./context";
-import { getDevUser } from "./devUser";
+import { NoRoleError } from "./NoRoleError";
 import { tokenStorage } from "./tokenStorage";
-import type { AuthContextValue, AuthUser } from "./types";
+import type { AuthContextValue, AuthUser, Role } from "./types";
 
 export const ME_URL = "/auth/me/";
 
 async function fetchMe(): Promise<AuthUser> {
-  const devUser = getDevUser(); // TEMP: remove in PR 2
-  if (devUser) return devUser;
-  const response = await client.get<AuthUser>(ME_URL);
-  return response.data;
+  // /me returns role null for a user without a role group.
+  const { data } = await client.get<Omit<AuthUser, "role"> & { role: Role | null }>(ME_URL);
+  if (!data.role) throw new NoRoleError();
+  return { ...data, role: data.role };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   // Only "loading" when there is a session to restore.
-  const [loading, setLoading] = useState(() => Boolean(getDevUser() || tokenStorage.getAccess()));
+  const [loading, setLoading] = useState(() => Boolean(tokenStorage.getAccess()));
 
   const logout = useCallback(() => {
     tokenStorage.clear();
@@ -26,23 +26,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // A failed token refresh in the API client logs the user out.
   useEffect(() => {
-    setAuthFailureHandler(() => {
-      if (getDevUser()) return; // TEMP: the fake dev user has no real token to refresh. Remove in PR 2.
-      logout();
-    });
+    setAuthFailureHandler(logout);
     return () => setAuthFailureHandler(() => {});
   }, [logout]);
 
   // On page load: restore the user if we have a token.
   useEffect(() => {
     let cancelled = false;
-    if (!getDevUser() && !tokenStorage.getAccess()) return; // TEMP getDevUser: remove in PR 2
+    if (!tokenStorage.getAccess()) return;
     fetchMe()
       .then((me) => {
         if (!cancelled) setUser(me);
       })
-      .catch(() => {
-        if (!cancelled) tokenStorage.clear();
+      .catch((error) => {
+        // The API client already clears an expired login. Keep the tokens when the server
+        // is only unreachable, so a reload restores the session.
+        if (!cancelled && error instanceof NoRoleError) tokenStorage.clear();
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -33,6 +33,14 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
+// An expired token is normally a 401. Views that list SessionAuthentication first (batches)
+// answer 403 instead, with the code "token_not_valid". Any other 403 is a real "no permission".
+function isExpiredLogin(error: AxiosError) {
+  const status = error.response?.status;
+  const code = (error.response?.data as { code?: string } | undefined)?.code;
+  return status === 401 || (status === 403 && code === "token_not_valid");
+}
+
 // Several requests can fail with 401 at the same time; they share one refresh call.
 let refreshPromise: Promise<string> | null = null;
 
@@ -51,7 +59,7 @@ client.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as RetryableConfig | undefined;
     if (
-      error.response?.status !== 401 ||
+      !isExpiredLogin(error) ||
       !original ||
       original._retried ||
       isTokenEndpoint(original.url)
