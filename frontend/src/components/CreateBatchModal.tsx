@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { MAX_BATCH_STUDENTS, type Batch, type BatchStatus, type CreateBatchPayload } from '../types/batch'
 import { normalizeBatchDates } from '../utils/batchDates'
 import { getCourses, type Course } from '../api/courseApi'
-import { getBatches } from '../services/batches'
+import { getTrainers, type TrainerOption } from '../services/batches'
 
 const statusLabels: Record<BatchStatus, string> = {
   PLANNED: 'Planned',
@@ -32,11 +32,6 @@ const initialForm: CreateBatchPayload = {
   trainer: null,
 }
 
-interface TrainerOption {
-  id: number
-  name: string
-}
-
 export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalProps) {
   const isEditing = Boolean(batch)
   const [form, setForm] = useState<CreateBatchPayload>(() => batch ? {
@@ -53,33 +48,38 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
   const [error, setError] = useState('')
   const [courses, setCourses] = useState<Course[]>([])
   const [trainers, setTrainers] = useState<TrainerOption[]>([])
-  const [optionsLoading, setOptionsLoading] = useState(true)
-  const [optionsError, setOptionsError] = useState('')
+  const [coursesLoading, setCoursesLoading] = useState(true)
+  const [trainersLoading, setTrainersLoading] = useState(true)
+  const [coursesError, setCoursesError] = useState('')
+  const [trainersError, setTrainersError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([getCourses(), getBatches(controller.signal)])
-      .then(([loadedCourses, loadedBatches]) => {
+    getCourses()
+      .then((loadedCourses) => {
         if (controller.signal.aborted) return
         setCourses(loadedCourses)
-        const uniqueTrainers = new Map<number, TrainerOption>()
-        loadedBatches.forEach((loadedBatch) => {
-          if (loadedBatch.trainer != null) {
-            uniqueTrainers.set(loadedBatch.trainer, {
-              id: loadedBatch.trainer,
-              name: loadedBatch.trainer_name || `Trainer ${loadedBatch.trainer}`,
-            })
-          }
-        })
-        setTrainers(Array.from(uniqueTrainers.values()))
       })
-      .catch((optionError: unknown) => {
+      .catch((courseError: unknown) => {
         if (!controller.signal.aborted) {
-          setOptionsError(optionError instanceof Error ? optionError.message : 'Unable to load courses and trainers.')
+          setCoursesError(courseError instanceof Error ? courseError.message : 'Unable to load courses.')
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setOptionsLoading(false)
+        if (!controller.signal.aborted) setCoursesLoading(false)
+      })
+
+    getTrainers(controller.signal)
+      .then((loadedTrainers) => {
+        if (!controller.signal.aborted) setTrainers(loadedTrainers)
+      })
+      .catch((trainerError: unknown) => {
+        if (!controller.signal.aborted) {
+          setTrainersError(trainerError instanceof Error ? trainerError.message : 'Unable to load trainers.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTrainersLoading(false)
       })
     return () => controller.abort()
   }, [])
@@ -174,11 +174,11 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
             <select
               required
               value={form.course ?? ''}
-              disabled={optionsLoading || optionsError !== '' || courses.length === 0}
+              disabled={coursesLoading || coursesError !== '' || courses.length === 0}
               onChange={(event) => update('course', event.target.value ? Number(event.target.value) : null)}
             >
               <option value="">
-                {optionsLoading ? 'Loading courses…' : courses.length === 0 ? 'No courses available' : 'Select a course'}
+                {coursesLoading ? 'Loading courses…' : courses.length === 0 ? 'No courses available' : 'Select a course'}
               </option>
               {courses.map((course) => (
                 <option key={course.id} value={course.id}>{course.title}</option>
@@ -190,11 +190,11 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
             <select
               required
               value={form.trainer ?? ''}
-              disabled={optionsLoading || optionsError !== '' || trainers.length === 0}
+              disabled={trainersLoading || trainersError !== '' || trainers.length === 0}
               onChange={(event) => update('trainer', event.target.value ? Number(event.target.value) : null)}
             >
               <option value="">
-                {optionsLoading ? 'Loading trainers…' : trainers.length === 0 ? 'No trainers available' : 'Select a trainer'}
+                {trainersLoading ? 'Loading trainers…' : trainers.length === 0 ? 'No trainers available' : 'Select a trainer'}
               </option>
               {trainers.map((trainer) => (
                 <option key={trainer.id} value={trainer.id}>{trainer.name}</option>
@@ -244,7 +244,8 @@ export function CreateBatchModal({ onClose, onSubmit, batch }: CreateBatchModalP
             </select>
           </label>
 
-          {optionsError && <p className="form-error form-field-wide" role="alert">{optionsError}</p>}
+          {coursesError && <p className="form-error form-field-wide" role="alert">{coursesError}</p>}
+          {trainersError && <p className="form-error form-field-wide" role="alert">{trainersError}</p>}
           {error && <p className="form-error form-field-wide" role="alert">{error}</p>}
           <div className="modal-footer form-field-wide">
             <button type="button" className="button button-secondary" onClick={onClose} disabled={submitting}>Cancel</button>
