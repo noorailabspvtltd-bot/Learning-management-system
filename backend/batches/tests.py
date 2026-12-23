@@ -518,6 +518,8 @@ class BatchRelationshipAndEnrollmentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["course"], self.course.pk)
         self.assertEqual(response.data["trainer"], self.trainer.pk)
+        self.assertEqual(response.data["course_name"], self.course.title)
+        self.assertEqual(response.data["trainer_name"], self.trainer.name)
 
         batch = Batch.objects.get(pk=response.data["id"])
         self.assertEqual(batch.course, self.course)

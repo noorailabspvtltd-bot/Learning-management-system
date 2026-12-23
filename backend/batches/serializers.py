@@ -9,6 +9,8 @@ MAX_BATCH_STUDENTS = 500
 
 
 class BatchSerializer(serializers.ModelSerializer):
+    course_name = serializers.CharField(source="course.title", read_only=True)
+    trainer_name = serializers.CharField(source="trainer.name", read_only=True)
     course = serializers.PrimaryKeyRelatedField(
         queryset=PracticeCourse.objects.all(),
         required=False,
