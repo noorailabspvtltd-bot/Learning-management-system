@@ -29,6 +29,26 @@ class AttendanceSerializer(serializers.ModelSerializer):
         return f"{obj.student.first_name} {obj.student.last_name}".strip()
 
 
+class MarkRecordSerializer(serializers.Serializer):
+    student_id = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=Attendance.Status.choices)
+
+
+class MarkAttendanceSerializer(serializers.Serializer):
+    """Input of the bulk endpoint: a session, or a batch and date, plus one record per student."""
+
+    session_id = serializers.IntegerField(required=False, allow_null=True)
+    batch_id = serializers.IntegerField(required=False, allow_null=True)
+    date = serializers.DateField(required=False, allow_null=True)
+    topic = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=200)
+    records = MarkRecordSerializer(many=True, allow_empty=False)
+
+    def validate(self, attrs):
+        if not attrs.get("session_id") and not (attrs.get("batch_id") and attrs.get("date")):
+            raise serializers.ValidationError({"detail": "session_id or batch_id and date are required."})
+        return attrs
+
+
 class StudentBatchAttendanceSerializer(serializers.ModelSerializer):
     code = serializers.CharField(source="batch_code", read_only=True)
     total_classes = serializers.IntegerField(read_only=True)

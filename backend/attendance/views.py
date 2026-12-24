@@ -9,15 +9,24 @@ from rest_framework.views import APIView
 
 from .models import Session, Attendance
 from .permissions import AttendancePermission
-from .serializers import AttendanceSerializer, SessionSerializer
+from .serializers import AttendanceSerializer, MarkAttendanceSerializer, SessionSerializer
 from .services import (
     attendance_report,
     batches_for,
     check_batch_access,
     dashboard_data,
     mark_attendance,
+    parse_batch_id,
     parse_month,
 )
+
+
+def mark_response(request):
+    """Shared by the two bulk endpoints below."""
+    serializer = MarkAttendanceSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    saved = mark_attendance(request.user, serializer.validated_data)
+    return Response(AttendanceSerializer(saved, many=True).data)
 
 
 class SessionViewSet(viewsets.ModelViewSet):
@@ -37,7 +46,7 @@ class SessionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset().filter(batch__in=batches_for(self.request.user))
-        batch_id = self.request.query_params.get("batch")
+        batch_id = parse_batch_id(self.request.query_params.get("batch"))
         month = self.request.query_params.get("month")
         if batch_id:
             queryset = queryset.filter(batch_id=batch_id)
@@ -68,14 +77,13 @@ class AttendanceViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"], url_path="bulk")
     def bulk(self, request):
-        saved = mark_attendance(request.user, request.data)
-        return Response(AttendanceSerializer(saved, many=True).data)
+        return mark_response(request)
 
 
 def report_filters(request):
     """The month, the user's batches and the chosen batch. Another trainer's batch is a 403."""
     month = parse_month(request.query_params.get("month"))
-    batch_id = request.query_params.get("batch")
+    batch_id = parse_batch_id(request.query_params.get("batch"))
     if batch_id:
         check_batch_access(request.user, batch_id)
     return month, batches_for(request.user), batch_id
@@ -99,8 +107,7 @@ class AttendanceBulkView(APIView):
     permission_classes = [AttendancePermission]
 
     def post(self, request):
-        saved = mark_attendance(request.user, request.data)
-        return Response(AttendanceSerializer(saved, many=True).data)
+        return mark_response(request)
 
 
 class AttendanceExportView(APIView):

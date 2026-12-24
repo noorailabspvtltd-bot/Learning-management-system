@@ -20,12 +20,18 @@ def batches_for(user):
     return Batch.objects.filter(trainer=trainer)
 
 
+def parse_batch_id(value):
+    """The ?batch= filter as a number, or None when it is not used."""
+    if not value:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise ValidationError({"detail": "Invalid batch id."})
+
+
 def check_batch_access(user, batch_id):
     """Refuse (403) a batch the user may not manage. Admins may use any batch."""
-    try:
-        batch_id = int(batch_id)
-    except (TypeError, ValueError):
-        raise ValidationError({"detail": "Invalid batch id."})
     if get_role(user) != "ADMIN" and not batches_for(user).filter(pk=batch_id).exists():
         raise PermissionDenied("You can only manage attendance for your own batches.")
 
@@ -33,8 +39,13 @@ def check_batch_access(user, batch_id):
 def parse_month(value):
     if not value:
         return date.today().replace(day=1)
-    year, month = (int(part) for part in value.split("-", 1))
-    return date(year, month, 1)
+    try:
+        year, month = (int(part) for part in value.split("-", 1))
+        if year < 1900:
+            raise ValueError
+        return date(year, month, 1)
+    except ValueError:
+        raise ValidationError({"detail": "Invalid month. Use YYYY-MM."})
 
 
 def month_bounds(month):
@@ -141,24 +152,16 @@ def dashboard_data(month, batches, batch_id=None):
 
 @transaction.atomic
 def mark_attendance(user, data):
-    """Save the attendance of a whole class. Nothing is saved if any record is refused."""
+    """Save the attendance of a whole class. Nothing is saved if any record is refused.
+
+    ``data`` is the validated data of ``MarkAttendanceSerializer``.
+    """
     session = _session_to_mark(user, data)
-
-    records = data.get("records", [])
-    if not isinstance(records, list) or not records:
-        raise ValidationError({"detail": "At least one attendance record is required."})
-
-    valid_statuses = set(Attendance.Status.values)
     enrolled_ids = set(session.batch.students.values_list("id", flat=True))
-    statuses = {}
-    for record in records:
-        student_id = record.get("student_id") if isinstance(record, dict) else None
-        if not str(student_id).isdecimal() or record.get("status") not in valid_statuses:
-            raise ValidationError({"detail": "Each record requires a valid student_id and status."})
-        student_id = int(student_id)
+    statuses = {record["student_id"]: record["status"] for record in data["records"]}
+    for student_id in statuses:
         if student_id not in enrolled_ids:
             raise ValidationError({"detail": f"Student {student_id} is not enrolled in this batch."})
-        statuses[student_id] = record["status"]
 
     return [
         Attendance.objects.update_or_create(
@@ -170,24 +173,27 @@ def mark_attendance(user, data):
 
 def _session_to_mark(user, data):
     """Find the session by id, or find/create it by batch and date. Checks access before creating."""
-    session_id = data.get("session_id")
-    if session_id:
-        session = Session.objects.select_related("batch").filter(id=session_id).first()
+    if data.get("session_id"):
+        session = Session.objects.select_related("batch").filter(id=data["session_id"]).first()
         if not session:
             raise NotFound("Attendance session not found.")
         check_batch_access(user, session.batch_id)
         return session
 
-    batch_id = data.get("batch_id")
-    session_date = data.get("date")
-    if not batch_id or not session_date:
-        raise ValidationError({"detail": "session_id or batch_id and date are required."})
+    batch_id, session_date, topic = data["batch_id"], data["date"], data.get("topic") or ""
     check_batch_access(user, batch_id)
     if not Batch.objects.filter(pk=batch_id).exists():
         raise NotFound("Batch not found.")
-    session, _ = Session.objects.get_or_create(
-        batch_id=batch_id,
-        date=session_date,
-        defaults={"topic": data.get("topic", ""), "created_by": user},
+
+    sessions = list(Session.objects.filter(batch_id=batch_id, date=session_date))
+    if not sessions:
+        return Session.objects.create(batch_id=batch_id, date=session_date, topic=topic, created_by=user)
+    if len(sessions) == 1:
+        return sessions[0]
+    # Several sessions on that day: only the topic can tell them apart.
+    for session in sessions:
+        if session.topic == topic:
+            return session
+    raise ValidationError(
+        {"detail": "This batch has more than one session on that date. Send session_id or the exact topic."}
     )
-    return session

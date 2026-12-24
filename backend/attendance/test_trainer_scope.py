@@ -104,11 +104,6 @@ class TrainerScopeTests(APITestCase):
                 self.assertEqual(self.client.get(f"/api/attendance/{url}", params).status_code, 200)
         self.assertEqual(self.ids("/api/sessions/", batch=self.web.id), [])
 
-    def test_invalid_batch_id_is_400(self):
-        self.login("trainer1")
-        response = self.client.get("/api/attendance/report", {"month": MONTH, "batch": "abc"})
-        self.assertEqual(response.status_code, 400)
-
     def test_trainer_without_batches_gets_empty_results(self):
         self.login_trainer_without_batches()
         self.assertEqual(self.ids("/api/batches/"), [])
@@ -216,3 +211,45 @@ class TrainerScopeTests(APITestCase):
         records = [{"student_id": self.python_student.id, "status": "PRESENT"}]
         self.assertEqual(self.bulk(session_id=999999, records=records).status_code, 404)
         self.assertEqual(self.bulk(batch_id=999999, date="2026-12-16", records=records).status_code, 404)
+
+    def test_bulk_marking_refuses_invalid_input(self):
+        self.login("trainer1")
+        session, batch = self.python_session.id, self.python.id
+        good = [{"student_id": self.python_student.id, "status": "ABSENT"}]
+        cases = {
+            "list body": [1, 2],
+            "no session or batch": {"records": good},
+            "no records": {"session_id": session, "records": []},
+            "text session": {"session_id": "abc", "records": good},
+            "invalid date": {"batch_id": batch, "date": "nope", "records": good},
+            "long topic": {"batch_id": batch, "date": "2026-12-20", "topic": "x" * 201, "records": good},
+            "record is not an object": {"session_id": session, "records": ["x"]},
+            "unknown status": {"session_id": session, "records": [{**good[0], "status": "SICK"}]},
+            "missing student": {"session_id": session, "records": [{"status": "PRESENT"}]},
+        }
+        for name, data in cases.items():
+            with self.subTest(name=name):
+                response = self.client.post("/api/attendance/bulk", data, format="json")
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.python_session.attendance.get().status, "PRESENT")
+        self.assertEqual(self.python.sessions.count(), 1)
+
+    def test_bulk_marking_with_two_sessions_on_one_day_uses_the_topic(self):
+        second = Session.objects.create(batch=self.python, date=self.python_session.date, topic="Functions")
+        self.login("trainer1")
+        data = {
+            "batch_id": self.python.id,
+            "date": self.python_session.date,
+            "records": [{"student_id": self.python_student.id, "status": "LATE"}],
+        }
+        self.assertEqual(self.bulk(**data).status_code, 400)
+        self.assertEqual(self.bulk(**data, topic="Functions").status_code, 200)
+        self.assertEqual(second.attendance.get().status, "LATE")
+        self.assertEqual(self.python_session.attendance.get().status, "PRESENT")
+
+    def test_invalid_filters_are_400(self):
+        self.login("trainer1")
+        for url in ("/api/attendance/dashboard", "/api/attendance/report", "/api/attendance/export", "/api/sessions/"):
+            for params in ({"month": "nope"}, {"month": "2026-13"}, {"month": "2026"}, {"batch": "abc"}):
+                with self.subTest(url=url, params=params):
+                    self.assertEqual(self.client.get(url, params).status_code, 400)
