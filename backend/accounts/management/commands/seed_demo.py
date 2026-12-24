@@ -72,12 +72,16 @@ BATCHES = [
         "batch_code": "DEMO-PY-01",
         "name": "Python Demo Batch",
         "status": Batch.Status.ONGOING,
+        "course": "Python Fundamentals",
+        "trainer": "trainer1",
         "students": ["student1", "student2", "student3"],
     },
     {
         "batch_code": "DEMO-WEB-01",
         "name": "Web Demo Batch",
         "status": Batch.Status.PLANNED,
+        "course": "Web Development Basics",
+        "trainer": "trainer2",
         "students": ["student4", "student5"],
     },
 ]
@@ -120,9 +124,10 @@ class Command(BaseCommand):
             for username, first, last in ADMINS:
                 self._user(username, first, last, groups[ADMIN], password)
 
+            trainers = {}
             for username, first, last in TRAINERS:
                 user = self._user(username, first, last, groups[TRAINER], password)
-                self._trainer(user)
+                trainers[username] = self._trainer(user)
 
             students = {}
             for username, first, last in STUDENTS:
@@ -131,7 +136,15 @@ class Command(BaseCommand):
 
             courses = {data["title"]: self._course(data) for data in COURSES}
 
-            batches = {data["batch_code"]: self._batch(data, students) for data in BATCHES}
+            batches = {
+                data["batch_code"]: self._batch(
+                    data,
+                    students,
+                    courses[data["course"]],
+                    trainers[data["trainer"]],
+                )
+                for data in BATCHES
+            }
 
             for data in ASSIGNMENTS:
                 self._assignment(
@@ -222,7 +235,7 @@ class Command(BaseCommand):
             self._count("lessons", created)
         return course
 
-    def _batch(self, data, students):
+    def _batch(self, data, students, course, trainer):
         today = timezone.localdate()
         batch, created = Batch.objects.get_or_create(
             batch_code=data["batch_code"],
@@ -232,8 +245,20 @@ class Command(BaseCommand):
                 "start_date": today - timedelta(days=14),
                 "end_date": today + timedelta(days=76),
                 "max_students": 30,
+                "course": course,
+                "trainer": trainer,
             },
         )
+        if not created:
+            update_fields = []
+            if batch.course_id != course.id:
+                batch.course = course
+                update_fields.append("course")
+            if batch.trainer_id != trainer.id:
+                batch.trainer = trainer
+                update_fields.append("trainer")
+            if update_fields:
+                batch.save(update_fields=update_fields)
         batch.students.add(*(students[username] for username in data["students"]))
         self._count("batches", created)
         return batch

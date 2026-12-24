@@ -49,6 +49,13 @@ export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatus
                     <span className="batch-name-copy">
                       <strong>{batch.name}</strong>
                       <small>{batch.batch_code}</small>
+                      {(batch.course_name || batch.trainer_name) && (
+                        <small>
+                          {batch.course_name || 'No course'}
+                          {' · '}
+                          {batch.trainer_name || 'No trainer'}
+                        </small>
+                      )}
                     </span>
                   </div>
                 </td>

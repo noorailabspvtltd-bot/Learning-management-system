@@ -10,6 +10,10 @@ export interface Batch {
   end_date: string
   max_students: number
   status: BatchStatus
+  course: number | null
+  trainer: number | null
+  course_name: string | null
+  trainer_name: string | null
   students?: number[]
 }
 
@@ -20,6 +24,8 @@ export interface CreateBatchPayload {
   end_date: string
   max_students: number
   status: BatchStatus
+  course: number | null
+  trainer: number | null
 }
 
 export interface PaginatedResponse<T> {

@@ -3,6 +3,16 @@ import api from '../api/client'
 import type { Batch, BatchStatus, CreateBatchPayload, PaginatedResponse } from '../types/batch'
 export { getApiErrorMessage } from '../api/client'
 
+export interface TrainerOption {
+  id: number
+  name: string
+}
+
+export async function getTrainers(signal?: AbortSignal): Promise<TrainerOption[]> {
+  const response = await api.get<TrainerOption[]>('/trainer', { signal })
+  return response.data
+}
+
 export async function getBatches(signal?: AbortSignal): Promise<Batch[]> {
   const batches: Batch[] = []
   let nextPage: string | null = '/batches/'

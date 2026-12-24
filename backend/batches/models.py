@@ -2,6 +2,8 @@ from django.db import models
 from django.db.models import F, Q
 from django.core.validators import MinValueValidator
 from students.models import Student
+from courses.models import PracticeCourse
+from accounts.models import Trainer
 
 
 class Batch(models.Model):
@@ -23,6 +25,20 @@ class Batch(models.Model):
     end_date = models.DateField()
 
     max_students = models.PositiveIntegerField(default=30, validators=[MinValueValidator(1)])
+    course = models.ForeignKey(
+        PracticeCourse,
+        on_delete=models.PROTECT,
+        related_name="batches",
+        null=True,
+        blank=True,
+    )
+    trainer = models.ForeignKey(
+        Trainer,
+        on_delete=models.PROTECT,
+        related_name="batches",
+        null=True,
+        blank=True,
+    )
     students = models.ManyToManyField(
         Student,
         blank=True,
