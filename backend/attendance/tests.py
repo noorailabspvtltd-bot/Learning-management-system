@@ -17,7 +17,7 @@ class AttendanceAPITest(APITestCase):
             password="test-password",
         )
         self.user.groups.add(Group.objects.get(name="TRAINER"))
-        Trainer.objects.create(user=self.user)
+        self.trainer = Trainer.objects.create(user=self.user)
         token = str(RefreshToken.for_user(self.user).access_token)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         self.batch = Batch.objects.create(
@@ -25,6 +25,7 @@ class AttendanceAPITest(APITestCase):
             batch_code="BA-001",
             start_date=date(2026, 1, 1),
             end_date=date(2026, 12, 31),
+            trainer=self.trainer,
         )
         self.student = Student.objects.create(
             first_name="Aditi",
