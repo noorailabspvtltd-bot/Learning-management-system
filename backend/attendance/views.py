@@ -1,9 +1,8 @@
 from io import BytesIO
 
 from django.http import HttpResponse
-from django.utils import timezone
 from openpyxl import Workbook
-from rest_framework import status, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +10,14 @@ from rest_framework.views import APIView
 from .models import Session, Attendance
 from .permissions import AttendancePermission
 from .serializers import AttendanceSerializer, SessionSerializer
-from .services import attendance_report, dashboard_data, parse_month
+from .services import (
+    attendance_report,
+    batches_for,
+    check_batch_access,
+    dashboard_data,
+    mark_attendance,
+    parse_month,
+)
 
 
 class SessionViewSet(viewsets.ModelViewSet):
@@ -20,10 +26,17 @@ class SessionViewSet(viewsets.ModelViewSet):
     permission_classes = [AttendancePermission]
 
     def perform_create(self, serializer):
+        check_batch_access(self.request.user, serializer.validated_data["batch"].pk)
         serializer.save(created_by=self.request.user)
 
+    def perform_update(self, serializer):
+        # A session must not be moved into another trainer's batch either.
+        if "batch" in serializer.validated_data:
+            check_batch_access(self.request.user, serializer.validated_data["batch"].pk)
+        serializer.save()
+
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().filter(batch__in=batches_for(self.request.user))
         batch_id = self.request.query_params.get("batch")
         month = self.request.query_params.get("month")
         if batch_id:
@@ -39,99 +52,54 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     serializer_class = AttendanceSerializer
     permission_classes = [AttendancePermission]
 
+    def get_queryset(self):
+        return super().get_queryset().filter(session__batch__in=batches_for(self.request.user))
+
+    def perform_create(self, serializer):
+        self._save(serializer)
+
+    def perform_update(self, serializer):
+        self._save(serializer)
+
+    def _save(self, serializer):
+        if "session" in serializer.validated_data:
+            check_batch_access(self.request.user, serializer.validated_data["session"].batch_id)
+        serializer.save()
+
     @action(detail=False, methods=["post"], url_path="bulk")
     def bulk(self, request):
-        session_id = request.data.get("session_id")
-        records = request.data.get("records", [])
-        if not session_id:
-            batch_id = request.data.get("batch_id")
-            session_date = request.data.get("date")
-            if not batch_id or not session_date:
-                return Response({"detail": "session_id or batch_id and date are required."}, status=status.HTTP_400_BAD_REQUEST)
-            session, _ = Session.objects.get_or_create(
-                batch_id=batch_id,
-                date=session_date,
-                defaults={"topic": request.data.get("topic", ""), "created_by": request.user},
-            )
-            session_id = session.id
+        saved = mark_attendance(request.user, request.data)
+        return Response(AttendanceSerializer(saved, many=True).data)
 
-        session = Session.objects.filter(id=session_id).first()
-        if not session:
-            return Response({"detail": "Attendance session not found."}, status=status.HTTP_404_NOT_FOUND)
-        if not isinstance(records, list) or not records:
-            return Response({"detail": "At least one attendance record is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        valid_statuses = {choice for choice, _ in Attendance.Status.choices}
-        saved = []
-        for record in records:
-            student_id = record.get("student_id")
-            status_value = record.get("status")
-            if not student_id or status_value not in valid_statuses:
-                return Response({"detail": "Each record requires a valid student_id and status."}, status=status.HTTP_400_BAD_REQUEST)
-            attendance, _ = Attendance.objects.update_or_create(
-                session=session,
-                student_id=student_id,
-                defaults={"status": status_value},
-            )
-            saved.append(attendance)
-        return Response(AttendanceSerializer(saved, many=True).data, status=status.HTTP_200_OK)
+def report_filters(request):
+    """The month, the user's batches and the chosen batch. Another trainer's batch is a 403."""
+    month = parse_month(request.query_params.get("month"))
+    batch_id = request.query_params.get("batch")
+    if batch_id:
+        check_batch_access(request.user, batch_id)
+    return month, batches_for(request.user), batch_id
 
 
 class AttendanceDashboardView(APIView):
     permission_classes = [AttendancePermission]
 
     def get(self, request):
-        month = parse_month(request.query_params.get("month"))
-        batch_id = request.query_params.get("batch")
-        return Response(dashboard_data(month, batch_id))
+        return Response(dashboard_data(*report_filters(request)))
 
 
 class AttendanceReportView(APIView):
     permission_classes = [AttendancePermission]
 
     def get(self, request):
-        month = parse_month(request.query_params.get("month"))
-        batch_id = request.query_params.get("batch")
-        return Response(attendance_report(month, batch_id))
+        return Response(attendance_report(*report_filters(request)))
 
 
 class AttendanceBulkView(APIView):
     permission_classes = [AttendancePermission]
 
     def post(self, request):
-        records = request.data.get("records", [])
-        session_id = request.data.get("session_id")
-        if not session_id:
-            batch_id = request.data.get("batch_id")
-            session_date = request.data.get("date")
-            if not batch_id or not session_date:
-                return Response({"detail": "session_id or batch_id and date are required."}, status=status.HTTP_400_BAD_REQUEST)
-            session, _ = Session.objects.get_or_create(
-                batch_id=batch_id,
-                date=session_date,
-                defaults={"topic": request.data.get("topic", ""), "created_by": request.user},
-            )
-            session_id = session.id
-
-        session = Session.objects.filter(id=session_id).first()
-        if not session:
-            return Response({"detail": "Attendance session not found."}, status=status.HTTP_404_NOT_FOUND)
-        if not isinstance(records, list) or not records:
-            return Response({"detail": "At least one attendance record is required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        valid_statuses = {choice for choice, _ in Attendance.Status.choices}
-        saved = []
-        for record in records:
-            student_id = record.get("student_id")
-            status_value = record.get("status")
-            if not student_id or status_value not in valid_statuses:
-                return Response({"detail": "Each record requires a valid student_id and status."}, status=status.HTTP_400_BAD_REQUEST)
-            attendance, _ = Attendance.objects.update_or_create(
-                session=session,
-                student_id=student_id,
-                defaults={"status": status_value},
-            )
-            saved.append(attendance)
+        saved = mark_attendance(request.user, request.data)
         return Response(AttendanceSerializer(saved, many=True).data)
 
 
@@ -139,9 +107,8 @@ class AttendanceExportView(APIView):
     permission_classes = [AttendancePermission]
 
     def get(self, request):
-        month = parse_month(request.query_params.get("month"))
-        batch_id = request.query_params.get("batch")
-        rows = attendance_report(month, batch_id)
+        month, batches, batch_id = report_filters(request)
+        rows = attendance_report(month, batches, batch_id)
 
         workbook = Workbook()
         sheet = workbook.active

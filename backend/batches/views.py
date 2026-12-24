@@ -9,6 +9,7 @@ from .models import Batch
 from .serializers import BatchSerializer
 from .permissions import IsStaffOrTrainerReadOnly, IsStaffOrSuperuser
 from students.models import Student
+from accounts.utils import get_linked_trainer, get_role
 
 
 class BatchViewSet(viewsets.ModelViewSet):
@@ -28,6 +29,10 @@ class BatchViewSet(viewsets.ModelViewSet):
             and user.groups.filter(name="STUDENT").exists()
         ):
             queryset = queryset.filter(students__user=user)
+        elif not user.is_staff and get_role(user) == "TRAINER":
+            # Trainers see only their own batches (none without an active trainer record).
+            trainer = get_linked_trainer(user)
+            queryset = queryset.filter(trainer=trainer) if trainer else queryset.none()
         return queryset
 
     def get_permissions(self):
