@@ -1,4 +1,5 @@
 from calendar import monthrange
+from collections import Counter, defaultdict
 from datetime import date
 from django.db import transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -66,6 +67,32 @@ def filtered_sessions(month, batches, batch_id=None):
     return sessions
 
 
+def attendance_totals(sessions):
+    """Classes and attended classes per student: ``(classes, present)``, both keyed by student id.
+
+    Only the classes of a student's own batches count, so a class in another batch never lowers
+    their percentage. A batch they have left still counts if they have a record in it.
+    """
+    classes_per_batch = Counter(sessions.values_list("batch_id", flat=True))
+    student_batches = defaultdict(set)
+    enrolments = Batch.students.through.objects.filter(batch_id__in=list(classes_per_batch))
+    for student_id, batch_id in enrolments.values_list("student_id", "batch_id"):
+        student_batches[student_id].add(batch_id)
+
+    present = Counter()
+    records = Attendance.objects.filter(session__in=sessions)
+    for student_id, batch_id, status in records.values_list("student_id", "session__batch_id", "status"):
+        student_batches[student_id].add(batch_id)
+        if status in (Attendance.Status.PRESENT, Attendance.Status.LATE):
+            present[student_id] += 1
+
+    classes = Counter({
+        student_id: sum(classes_per_batch[batch_id] for batch_id in batch_ids)
+        for student_id, batch_ids in student_batches.items()
+    })
+    return classes, present
+
+
 def attendance_report(month, batches, batch_id=None):
     sessions = filtered_sessions(month, batches, batch_id)
     student_ids = Attendance.objects.filter(session__in=sessions).values_list("student_id", flat=True)
@@ -78,24 +105,18 @@ def attendance_report(month, batches, batch_id=None):
 
     from students.models import Student
     students = Student.objects.filter(id__in=set(student_ids)).order_by("first_name", "last_name")
+    all_classes, all_present = attendance_totals(sessions)
     previous_sessions = filtered_sessions(previous_month(month), batches, batch_id)
+    all_previous_classes, all_previous_present = attendance_totals(previous_sessions)
     rows = []
 
     for student in students:
-        classes = sessions.count()
-        present = Attendance.objects.filter(
-            session__in=sessions,
-            student=student,
-            status__in=[Attendance.Status.PRESENT, Attendance.Status.LATE],
-        ).count()
+        classes = all_classes[student.id]
+        present = all_present[student.id]
         percentage = round((present / classes) * 100) if classes else 0
 
-        previous_classes = previous_sessions.count()
-        previous_present = Attendance.objects.filter(
-            session__in=previous_sessions,
-            student=student,
-            status__in=[Attendance.Status.PRESENT, Attendance.Status.LATE],
-        ).count()
+        previous_classes = all_previous_classes[student.id]
+        previous_present = all_previous_present[student.id]
         previous_percentage = round((previous_present / previous_classes) * 100) if previous_classes else None
         trend = None if previous_percentage is None else percentage - previous_percentage
 

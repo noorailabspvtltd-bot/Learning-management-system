@@ -149,6 +149,43 @@ class TrainerScopeTests(APITestCase):
         bulk = {"session_id": self.web_session.id, "records": records}
         self.assertEqual(call("trainer1", "post", "bulk", bulk).status_code, 403)
 
+    # Percentages
+
+    def report_row(self, student, **params):
+        rows = self.client.get("/api/attendance/report", {"month": MONTH, **params}).data
+        row = next(row for row in rows if row["id"] == student.id)
+        return row["classes"], row["present"], row["percentage"], row["trend"]
+
+    def test_classes_of_other_batches_do_not_lower_the_percentage(self):
+        Batch.objects.filter(pk=self.web.pk).update(trainer=self.python.trainer)
+        for username in ("trainer1", "admin1"):
+            with self.subTest(username=username):
+                self.login(username)
+                # Same numbers with "All Batches" as with the student's own batch.
+                self.assertEqual(self.report_row(self.python_student), (1, 1, 100, None))
+                self.assertEqual(self.report_row(self.python_student, batch=self.python.id), (1, 1, 100, None))
+                self.assertEqual(self.report_row(self.web_student), (1, 0, 0, None))
+                dashboard = self.client.get("/api/attendance/dashboard", {"month": MONTH}).data
+                self.assertEqual(dashboard["average_attendance"], 50)
+
+    def test_a_student_in_two_batches_is_counted_in_both(self):
+        self.web.students.add(self.python_student)
+        self.login("admin1")
+        self.assertEqual(self.report_row(self.python_student), (2, 1, 50, None))
+        self.assertEqual(self.report_row(self.python_student, batch=self.python.id), (1, 1, 100, None))
+
+    def test_a_student_who_left_the_batch_keeps_their_percentage(self):
+        self.python.students.remove(self.python_student)
+        self.login("trainer1")
+        self.assertEqual(self.report_row(self.python_student), (1, 1, 100, None))
+
+    def test_trend_uses_only_the_students_own_batches(self):
+        november = Session.objects.create(batch=self.python, date="2026-11-10", topic="Intro")
+        Session.objects.create(batch=self.web, date="2026-11-11", topic="Intro")
+        Attendance.objects.create(session=november, student=self.python_student, status="PRESENT")
+        self.login("admin1")
+        self.assertEqual(self.report_row(self.python_student), (1, 1, 100, 0))
+
     # Sessions
 
     def test_trainer_creates_sessions_only_for_their_own_batch(self):
