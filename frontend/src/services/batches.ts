@@ -9,7 +9,7 @@ export interface TrainerOption {
 }
 
 export async function getTrainers(signal?: AbortSignal): Promise<TrainerOption[]> {
-  const response = await api.get<TrainerOption[]>('/trainer', { signal })
+  const response = await api.get<TrainerOption[]>('/trainers/', { signal })
   return response.data
 }
 

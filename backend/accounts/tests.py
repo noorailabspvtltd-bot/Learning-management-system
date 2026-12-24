@@ -50,7 +50,7 @@ class TrainerListEndpointTests(APITestCase):
         self.make_trainer("inactive-profile-trainer", profile_active=False)
 
         self.client.force_authenticate(admin)
-        response = self.client.get("/api/trainer")
+        response = self.client.get("/api/trainers/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -67,7 +67,7 @@ class TrainerListEndpointTests(APITestCase):
         _, trainer_profile = self.make_trainer("trainer-role-user")
 
         self.client.force_authenticate(trainer_profile.user)
-        response = self.client.get("/api/trainer")
+        response = self.client.get("/api/trainers/")
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -79,7 +79,7 @@ class TrainerListEndpointTests(APITestCase):
         student.groups.add(self.student_group)
 
         self.client.force_authenticate(student)
-        response = self.client.get("/api/trainer")
+        response = self.client.get("/api/trainers/")
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
