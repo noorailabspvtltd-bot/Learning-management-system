@@ -1,4 +1,4 @@
-
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.test import TestCase
 from django.contrib.auth import get_user_model
@@ -101,7 +101,63 @@ class StudentApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 0)
         self.assertEqual(response.data["results"], [])
+    def test_student_can_only_see_own_profile(self):
+        student_user = get_user_model().objects.create_user(
+            username="linked-student",
+            password="test-password",
+        )
+        student_group, _ = Group.objects.get_or_create(name="STUDENT")
+        student_user.groups.add(student_group)
 
+        own_student = self.create_student(
+            user=student_user,
+        )
+        self.create_student(
+            first_name="Other",
+            last_name="Student",
+            email="other@example.com",
+        )
+
+        self.client.force_authenticate(user=student_user)
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["id"],
+            own_student.id,
+        )
+
+    def test_student_cannot_retrieve_another_students_profile(self):
+        student_user = get_user_model().objects.create_user(
+            username="linked-student-detail",
+            password="test-password",
+        )
+        student_group, _ = Group.objects.get_or_create(name="STUDENT")
+        student_user.groups.add(student_group)
+
+        own_student = self.create_student(user=student_user)
+        other_student = self.create_student(
+            first_name="Other",
+            last_name="Student",
+            email="other@example.com",
+        )
+
+        self.client.force_authenticate(user=student_user)
+
+        own_response = self.client.get(
+            reverse("student-detail", args=[own_student.pk])
+        )
+        other_response = self.client.get(
+            reverse("student-detail", args=[other_student.pk])
+        )
+
+        self.assertEqual(own_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            other_response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
     def test_create_returns_student_and_persists_it(self):
         payload = {
             "first_name": "Aditi",
