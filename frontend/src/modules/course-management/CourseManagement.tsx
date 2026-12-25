@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import "./CourseManagement.css";
 import noorLogo from "../../assets/noor-ai-logo.jpeg";
+import client, { getApiErrorMessage } from "../../api/client";
+
 type Course = {
   id: number;
   title: string;
@@ -23,8 +25,43 @@ type Lesson = {
 
 type Role = "Trainer" | "Student";
 
-const API_URL = "/api/courses/";
-const LESSON_API_URL = "/api/lessons/";
+// Paths are relative to the shared client, which adds "/api" and the login token.
+const API_URL = "/courses/";
+const LESSON_API_URL = "/lessons/";
+
+type Page<T> = { results?: T[]; next?: string | null };
+
+// Loads every page of a paginated list (the API returns 10 items per page).
+async function fetchAllPages<T>(url: string): Promise<T[]> {
+  const items: T[] = [];
+  let nextPage: string | null = url;
+
+  while (nextPage) {
+    const response: { data: T[] | Page<T> } = await client.get<T[] | Page<T>>(nextPage);
+    const data = response.data;
+
+    if (Array.isArray(data)) {
+      items.push(...data);
+      break;
+    }
+
+    items.push(...(data.results ?? []));
+
+    if (data.next) {
+      // "next" is an absolute URL such as http://host/api/courses/?page=2.
+      const nextUrl = new URL(data.next, window.location.origin);
+      const baseURL = client.defaults.baseURL ?? "";
+      const path = nextUrl.pathname.startsWith(baseURL)
+        ? nextUrl.pathname.slice(baseURL.length)
+        : nextUrl.pathname;
+      nextPage = `${path}${nextUrl.search}`;
+    } else {
+      nextPage = null;
+    }
+  }
+
+  return items;
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -32,15 +69,6 @@ function readStorage<T>(key: string, fallback: T): T {
     return saved ? (JSON.parse(saved) as T) : fallback;
   } catch {
     return fallback;
-  }
-}
-
-function getApiError(message: string) {
-  try {
-    const parsed = JSON.parse(message);
-    return Object.values(parsed).flat().join(" ");
-  } catch {
-    return message || "Something went wrong.";
   }
 }
 
@@ -89,43 +117,9 @@ function CourseManagement() {
     setError("");
 
     try {
-      const allCourses: Course[] = [];
-      let nextPage: string | null = API_URL;
-
-      while (nextPage) {
-        const response = await fetch(nextPage);
-
-        if (!response.ok) {
-          throw new Error("Could not load courses.");
-        }
-
-        const data = await response.json();
-
-        if (Array.isArray(data)) {
-          allCourses.push(...data);
-          nextPage = null;
-        } else {
-          allCourses.push(...(data.results ?? []));
-
-          if (data.next) {
-            const nextUrl = new URL(
-              data.next,
-              window.location.origin
-            );
-            nextPage = `${nextUrl.pathname}${nextUrl.search}`;
-          } else {
-            nextPage = null;
-          }
-        }
-      }
-
-      setCourses(allCourses);
+      setCourses(await fetchAllPages<Course>(API_URL));
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to connect to the courses API."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -135,16 +129,7 @@ function CourseManagement() {
     setLessonsLoading(true);
 
     try {
-      const response = await fetch(LESSON_API_URL);
-
-      if (!response.ok) {
-        throw new Error("Could not load lessons from the backend.");
-      }
-
-      const data = await response.json();
-      const lessonList: Lesson[] = Array.isArray(data)
-        ? data
-        : data.results ?? [];
+      const lessonList = await fetchAllPages<Lesson>(LESSON_API_URL);
 
       const groupedLessons: Record<number, Lesson[]> = {};
 
@@ -158,11 +143,7 @@ function CourseManagement() {
 
       setLessons(groupedLessons);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load lessons."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLessonsLoading(false);
     }
@@ -214,27 +195,17 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim(),
-          is_published: published,
-        }),
+      const response = await client.post<Course>(API_URL, {
+        title: title.trim(),
+        description: description.trim(),
+        is_published: published,
       });
 
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
-
-      const newCourse = await response.json();
+      const newCourse = response.data;
       setCourses((current) => [newCourse, ...current]);
       resetForm();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -257,24 +228,16 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(
+      const response = await client.patch<Course>(
         `${API_URL}${editingCourse.id}/`,
         {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: title.trim(),
-            description: description.trim(),
-            is_published: published,
-          }),
+          title: title.trim(),
+          description: description.trim(),
+          is_published: published,
         }
       );
 
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
-
-      const updatedCourse = await response.json();
+      const updatedCourse = response.data;
 
       setCourses((current) =>
         current.map((course) =>
@@ -284,9 +247,7 @@ function CourseManagement() {
 
       resetForm();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Update failed."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -296,19 +257,11 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}${course.id}/`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          is_published: !course.is_published,
-        }),
+      const response = await client.patch<Course>(`${API_URL}${course.id}/`, {
+        is_published: !course.is_published,
       });
 
-      if (!response.ok) {
-        throw new Error("Could not update course.");
-      }
-
-      const updatedCourse = await response.json();
+      const updatedCourse = response.data;
 
       setCourses((current) =>
         current.map((item) =>
@@ -316,9 +269,7 @@ function CourseManagement() {
         )
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Update failed."
-      );
+      setError(getApiErrorMessage(err));
     }
   }
 
@@ -328,13 +279,7 @@ function CourseManagement() {
     }
 
     try {
-      const response = await fetch(`${API_URL}${id}/`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not delete course.");
-      }
+      await client.delete(`${API_URL}${id}/`);
 
       setCourses((current) =>
         current.filter((course) => course.id !== id)
@@ -356,9 +301,7 @@ function CourseManagement() {
         setSelectedCourse(null);
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Delete failed."
-      );
+      setError(getApiErrorMessage(err));
     }
   }
 
@@ -372,22 +315,14 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(LESSON_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          course: selectedCourse.id,
-          title: lessonTitle.trim(),
-          description: lessonDescription.trim(),
-          content: lessonContent.trim(),
-        }),
+      const response = await client.post<Lesson>(LESSON_API_URL, {
+        course: selectedCourse.id,
+        title: lessonTitle.trim(),
+        description: lessonDescription.trim(),
+        content: lessonContent.trim(),
       });
 
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
-
-      const newLesson: Lesson = await response.json();
+      const newLesson = response.data;
 
       setLessons((current) => ({
         ...current,
@@ -401,11 +336,7 @@ function CourseManagement() {
       setLessonDescription("");
       setLessonContent("");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not save lesson."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLessonSaving(false);
     }
@@ -420,14 +351,7 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(
-        `${LESSON_API_URL}${lessonId}/`,
-        { method: "DELETE" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Could not delete lesson.");
-      }
+      await client.delete(`${LESSON_API_URL}${lessonId}/`);
 
       setLessons((current) => ({
         ...current,
@@ -450,9 +374,7 @@ function CourseManagement() {
         return updated;
       });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Delete failed."
-      );
+      setError(getApiErrorMessage(err));
     }
   }
 
