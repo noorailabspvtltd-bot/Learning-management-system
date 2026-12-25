@@ -1,5 +1,8 @@
+
 from django.urls import reverse
 from django.test import TestCase
+from django.contrib.auth import get_user_model
+
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -36,6 +39,14 @@ class StudentModelTests(TestCase):
 class StudentApiTests(APITestCase):
     list_url = reverse("student-list")
 
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="student-api-test",
+            password="test-password",
+        )
+        self.client.force_authenticate(user=self.user)
+
     def create_student(self, **overrides):
         data = {
             "first_name": "Aditi",
@@ -48,6 +59,41 @@ class StudentApiTests(APITestCase):
         }
         data.update(overrides)
         return Student.objects.create(**data)
+
+    def test_unauthenticated_users_cannot_access_student_api(self):
+        self.client.force_authenticate(user=None)
+
+        student = self.create_student()
+        detail_url = reverse("student-detail", args=[student.pk])
+
+        responses = [
+            self.client.get(self.list_url),
+            self.client.post(
+                self.list_url,
+                {
+                    "first_name": "Test",
+                    "last_name": "User",
+                    "email": "test@example.com",
+                },
+                format="json",
+            ),
+            self.client.get(detail_url),
+            self.client.patch(
+                detail_url,
+                {"first_name": "Updated"},
+                format="json",
+            ),
+            self.client.delete(detail_url),
+        ]
+
+        for response in responses:
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_401_UNAUTHORIZED,
+            )
+
+        student.refresh_from_db()
+        self.assertEqual(student.first_name, "Aditi")
 
     def test_list_returns_empty_paginated_results(self):
         response = self.client.get(self.list_url)
