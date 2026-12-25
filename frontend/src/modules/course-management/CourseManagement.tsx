@@ -1,6 +1,9 @@
+
 import { useEffect, useMemo, useState } from "react";
 import "./CourseManagement.css";
 import noorLogo from "../../assets/noor-ai-logo.jpeg";
+import client, { getApiErrorMessage } from "../../api/client";
+
 type Course = {
   id: number;
   title: string;
@@ -23,24 +26,12 @@ type Lesson = {
 
 type Role = "Trainer" | "Student";
 
-const API_URL = "/api/courses/";
-const LESSON_API_URL = "/api/lessons/";
-
 function readStorage<T>(key: string, fallback: T): T {
   try {
     const saved = localStorage.getItem(key);
     return saved ? (JSON.parse(saved) as T) : fallback;
   } catch {
     return fallback;
-  }
-}
-
-function getApiError(message: string) {
-  try {
-    const parsed = JSON.parse(message);
-    return Object.values(parsed).flat().join(" ");
-  } catch {
-    return message || "Something went wrong.";
   }
 }
 
@@ -61,12 +52,12 @@ function CourseManagement() {
   const [description, setDescription] = useState("");
   const [published, setPublished] = useState(false);
 
-  // Lessons are now loaded from and saved to Django.
+  // Lessons are loaded from and saved to Django.
   const [lessons, setLessons] = useState<Record<number, Lesson[]>>({});
   const [lessonsLoading, setLessonsLoading] = useState(false);
   const [lessonSaving, setLessonSaving] = useState(false);
 
-  // Progress remains browser-local until we build the Progress API.
+  // Progress remains browser-local until the Progress API is integrated.
   const [progress, setProgress] = useState<
     Record<number, Record<number, boolean>>
   >(() => readStorage("lms_progress", {}));
@@ -84,22 +75,23 @@ function CourseManagement() {
     localStorage.setItem("lms_progress", JSON.stringify(progress));
   }, [progress]);
 
+  // LOAD COURSES USING AUTHENTICATED AXIOS
+
+  // LOAD COURSES USING AUTHENTICATED AXIOS
   async function loadCourses() {
     setLoading(true);
     setError("");
 
     try {
       const allCourses: Course[] = [];
-      let nextPage: string | null = API_URL;
+      let nextPage: string | null = "/courses/";
 
       while (nextPage) {
-        const response = await fetch(nextPage);
+        const response = await client.get<
+          Course[] | { results?: Course[]; next?: string | null }
+        >(nextPage);
 
-        if (!response.ok) {
-          throw new Error("Could not load courses.");
-        }
-
-        const data = await response.json();
+        const data = response.data;
 
         if (Array.isArray(data)) {
           allCourses.push(...data);
@@ -108,11 +100,8 @@ function CourseManagement() {
           allCourses.push(...(data.results ?? []));
 
           if (data.next) {
-            const nextUrl = new URL(
-              data.next,
-              window.location.origin
-            );
-            nextPage = `${nextUrl.pathname}${nextUrl.search}`;
+            const nextUrl = new URL(data.next, window.location.origin);
+            nextPage = `${nextUrl.pathname.replace(/^\/api(?=\/)/, "")}${nextUrl.search}`;
           } else {
             nextPage = null;
           }
@@ -121,220 +110,77 @@ function CourseManagement() {
 
       setCourses(allCourses);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to connect to the courses API."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }
 
+  // LOAD LESSONS USING AUTHENTICATED AXIOS
   async function loadLessons() {
     setLessonsLoading(true);
-
     try {
-      const response = await fetch(LESSON_API_URL);
-
-      if (!response.ok) {
-        throw new Error("Could not load lessons from the backend.");
-      }
-
-      const data = await response.json();
+      const response = await client.get("/lessons/");
+      const data = response.data;
       const lessonList: Lesson[] = Array.isArray(data)
         ? data
         : data.results ?? [];
-
       const groupedLessons: Record<number, Lesson[]> = {};
-
       lessonList.forEach((lesson) => {
         if (!groupedLessons[lesson.course]) {
           groupedLessons[lesson.course] = [];
         }
-
         groupedLessons[lesson.course].push(lesson);
       });
-
       setLessons(groupedLessons);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load lessons."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLessonsLoading(false);
     }
   }
-
-  const publishedCourses = useMemo(
-  () => courses.filter((course) => course.is_published),
-  [courses]
-);
-
-  const filteredCourses = useMemo(() => {
-    const availableCourses =
-      role === "Student" ? publishedCourses : courses;
-
-    return availableCourses.filter((course) =>
-      `${course.title} ${course.description ?? ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    );
-  }, [courses, publishedCourses, search, role]);
-
-  const publishedCount = publishedCourses.length;
-  const draftCount = courses.length - publishedCount;
-
-  function switchRole(nextRole: Role) {
-    setRole(nextRole);
-    setShowRoleMenu(false);
-    setActivePage("Courses");
-    setSearch("");
-    setShowForm(false);
-    setEditingCourse(null);
-    setSelectedCourse(null);
-    setError("");
-  }
-
-  function resetForm() {
-    setTitle("");
-    setDescription("");
-    setPublished(false);
-    setEditingCourse(null);
-    setShowForm(false);
-  }
-
-  async function addCourse(event: React.FormEvent<HTMLFormElement>) {
+  // CREATE LESSON IN DJANGO DATABASE
+  async function addLesson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) return;
 
-    setSaving(true);
+    if (!selectedCourse || !lessonTitle.trim()) return;
+
+    setLessonSaving(true);
     setError("");
 
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim(),
-          is_published: published,
-        }),
+      const response = await client.post<Lesson>("/lessons/", {
+        course: selectedCourse.id,
+        title: lessonTitle.trim(),
+        description: lessonDescription.trim(),
+        content: lessonContent.trim(),
       });
 
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
+      const newLesson = response.data;
 
-      const newCourse = await response.json();
-      setCourses((current) => [newCourse, ...current]);
-      resetForm();
+      setLessons((current) => ({
+        ...current,
+        [selectedCourse.id]: [
+          ...(current[selectedCourse.id] ?? []),
+          newLesson,
+        ],
+      }));
+      setLessonTitle("");
+      setLessonDescription("");
+      setLessonContent("");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
-      setSaving(false);
+      setLessonSaving(false);
     }
-  }
-
-  function startEdit(course: Course) {
-    setEditingCourse(course);
-    setTitle(course.title);
-    setDescription(course.description ?? "");
-    setPublished(Boolean(course.is_published));
-    setShowForm(true);
-    setError("");
-  }
-
-  async function updateCourse(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editingCourse || !title.trim()) return;
-
-    setSaving(true);
-    setError("");
-
-    try {
-      const response = await fetch(
-        `${API_URL}${editingCourse.id}/`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: title.trim(),
-            description: description.trim(),
-            is_published: published,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
-
-      const updatedCourse = await response.json();
-
-      setCourses((current) =>
-        current.map((course) =>
-          course.id === editingCourse.id ? updatedCourse : course
-        )
-      );
-
-      resetForm();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Update failed."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function togglePublish(course: Course) {
-    setError("");
-
-    try {
-      const response = await fetch(`${API_URL}${course.id}/`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          is_published: !course.is_published,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not update course.");
-      }
-
-      const updatedCourse = await response.json();
-
-      setCourses((current) =>
-        current.map((item) =>
-          item.id === course.id ? updatedCourse : item
-        )
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Update failed."
-      );
-    }
-  }
-
+  // DELETE COURSE
   async function deleteCourse(id: number) {
     if (!window.confirm("Are you sure you want to delete this course?")) {
       return;
     }
 
     try {
-      const response = await fetch(`${API_URL}${id}/`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not delete course.");
-      }
+      await client.delete(`/courses/${id}/`);
 
       setCourses((current) =>
         current.filter((course) => course.id !== id)
@@ -356,9 +202,7 @@ function CourseManagement() {
         setSelectedCourse(null);
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Delete failed."
-      );
+      setError(getApiErrorMessage(err));
     }
   }
 
@@ -372,22 +216,14 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(LESSON_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          course: selectedCourse.id,
-          title: lessonTitle.trim(),
-          description: lessonDescription.trim(),
-          content: lessonContent.trim(),
-        }),
+      const response = await client.post<Lesson>("/lessons/", {
+        course: selectedCourse.id,
+        title: lessonTitle.trim(),
+        description: lessonDescription.trim(),
+        content: lessonContent.trim(),
       });
 
-      if (!response.ok) {
-        throw new Error(getApiError(await response.text()));
-      }
-
-      const newLesson: Lesson = await response.json();
+      const newLesson = response.data;
 
       setLessons((current) => ({
         ...current,
@@ -401,11 +237,7 @@ function CourseManagement() {
       setLessonDescription("");
       setLessonContent("");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not save lesson."
-      );
+      setError(getApiErrorMessage(err));
     } finally {
       setLessonSaving(false);
     }
@@ -420,14 +252,7 @@ function CourseManagement() {
     setError("");
 
     try {
-      const response = await fetch(
-        `${LESSON_API_URL}${lessonId}/`,
-        { method: "DELETE" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Could not delete lesson.");
-      }
+      await client.delete(`/lessons/${lessonId}/`);
 
       setLessons((current) => ({
         ...current,
@@ -450,9 +275,7 @@ function CourseManagement() {
         return updated;
       });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Delete failed."
-      );
+      setError(getApiErrorMessage(err));
     }
   }
 
@@ -790,8 +613,8 @@ function CourseManagement() {
                   >
                     Lessons are loaded from Django. Progress is
                     currently stored locally in this browser.
-                    Real student-by-student reports require the
-                    progress API and authentication.
+                    Trainers cannot view student-by-student progress
+                    yet because the Progress API integration is pending.
                   </p>
                 </div>
               </div>
