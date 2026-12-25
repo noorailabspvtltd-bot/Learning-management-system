@@ -46,6 +46,15 @@ class PracticeCourseViewSet(viewsets.ModelViewSet):
     serializer_class = PracticeCourseSerializer
     permission_classes = [CoursePermission]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        # Students only see published courses (a draft opens as 404).
+        if IsStudent().has_permission(self.request, self):
+            return queryset.filter(is_published=True)
+
+        return queryset
+
 
 class LessonViewSet(viewsets.ModelViewSet):
     queryset = Lesson.objects.all().order_by("-created_at")

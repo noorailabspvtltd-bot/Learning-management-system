@@ -132,6 +132,27 @@ class CourseAPIPermissionTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_student_sees_only_published_courses(self):
+        self.authenticate(self.student_user)
+
+        response = self.client.get("/api/courses/")
+        self.assertEqual(response.status_code, 200)
+        course_ids = [item["id"] for item in response.data["results"]]
+        self.assertIn(self.published_course.id, course_ids)
+        self.assertNotIn(self.unpublished_course.id, course_ids)
+
+        response = self.client.get(f"/api/courses/{self.unpublished_course.id}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_trainer_and_admin_see_unpublished_courses(self):
+        for user in (self.trainer_user, self.admin):
+            with self.subTest(user=user.username):
+                self.authenticate(user)
+                response = self.client.get("/api/courses/")
+                self.assertEqual(response.status_code, 200)
+                course_ids = [item["id"] for item in response.data["results"]]
+                self.assertIn(self.unpublished_course.id, course_ids)
+
     def test_student_sees_only_published_lessons(self):
         self.authenticate(self.student_user)
 
