@@ -1,10 +1,8 @@
-import { ArrowLeft, Download, UploadCloud } from "lucide-react";
+import { Download, UploadCloud } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { getAssignments, submitAssignment } from "../../api/assignmentApi";
-import { getStudents } from "../../api/studentApi";
-import { getBatches } from "../../services/batches";
-import type { Student } from "../../types/student";
+import { getApiErrorMessage } from "../../api/client";
+import { useAuth } from "../../auth/useAuth";
 import type { Assignment } from "../../types/assignment";
 
 function formatDate(iso: string) {
@@ -27,44 +25,30 @@ function getStudentSubmission(assignment: Assignment, studentId: number) {
 }
 
 export default function StudentAssignments() {
-  const [students, setStudents] = useState<Student[]>([]);
-  const [batches, setBatches] = useState<Awaited<ReturnType<typeof getBatches>>>([]);
+  // The logged-in student. The API only returns this student's batches'
+  // assignments and only their own submission.
+  const { user } = useAuth();
+  const studentId = user?.student_id ?? null;
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [studentId, setStudentId] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [selectedFiles, setSelectedFiles] = useState<Record<number, File>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [loadError, setLoadError] = useState("");
-  const student = students.find((item) => item.id === studentId);
-  const selectedStudentRecordId = student?.id;
   const now = Date.now();
 
   useEffect(() => {
-    Promise.all([getStudents(1, ""), getAssignments(), getBatches()])
-      .then(([studentResponse, assignmentResponse, batchRows]) => {
-        const studentRows = studentResponse.data.results;
-        setStudents(studentRows);
-        setAssignments(assignmentResponse.data.results);
-        setBatches(batchRows);
-        if (studentRows[0]?.id) setStudentId(studentRows[0].id);
-      })
-      .catch(() => setLoadError("Could not load assignment data."));
+    getAssignments()
+      .then((response) => setAssignments(response.data.results))
+      .catch((error) => setLoadError(getApiErrorMessage(error)))
+      .finally(() => setLoading(false));
   }, []);
 
   const visibleAssignments = assignments.filter(
-    (assignment) =>
-      selectedStudentRecordId !== undefined &&
-      assignment.status === "published" &&
-      assignment.batches.some((batchId) =>
-        batches.some(
-          (batch) =>
-            batch.id === batchId &&
-            batch.students?.includes(selectedStudentRecordId),
-        ),
-      ),
+    (assignment) => assignment.status !== "draft",
   );
 
   const handleSubmit = async (assignment: Assignment) => {
-    if (!student || student.id === undefined) return;
+    if (studentId === null) return;
     const file = selectedFiles[assignment.id];
     if (!file) {
       setErrors((current) => ({
@@ -75,7 +59,7 @@ export default function StudentAssignments() {
     }
 
     try {
-      await submitAssignment(assignment.id, student.id, file);
+      await submitAssignment(assignment.id, studentId, file);
       const refreshed = await getAssignments();
       setAssignments(refreshed.data.results);
       setSelectedFiles((current) => {
@@ -91,59 +75,25 @@ export default function StudentAssignments() {
     } catch (error) {
       setErrors((current) => ({
         ...current,
-        [assignment.id]:
-          error instanceof Error ? error.message : "Could not submit this file.",
+        [assignment.id]: getApiErrorMessage(error),
       }));
     }
   };
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
-            My Assignments
-          </h1>
-          <p className="mt-1 text-sm text-[#6c6680]">
-            View published work, submit files, and check your results.
-          </p>
-        </div>
-        <Link
-          to="/trainer/assignments"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e5def8] bg-white px-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-50"
-        >
-          <ArrowLeft aria-hidden="true" size={16} />
-          Trainer workspace
-        </Link>
-      </div>
-
-      <div className="mb-5 max-w-sm rounded-2xl bg-white p-4 shadow-[0_2px_9px_rgba(65,47,105,0.07)]">
-        <label
-          htmlFor="demo-student"
-          className="text-sm font-semibold text-[#35304a]"
-        >
-          Demo student
-        </label>
-        <select
-          id="demo-student"
-          value={studentId}
-          onChange={(event) => setStudentId(Number(event.target.value))}
-          className="mt-2 h-11 w-full rounded-xl border border-[#e6e0f5] bg-white px-3 text-sm text-[#302b42] outline-none focus:border-purple-300 focus:ring-4 focus:ring-purple-100"
-        >
-          {students.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.first_name} {item.last_name}
-            </option>
-          ))}
-        </select>
-        <p className="mt-2 text-xs text-[#777184]">
-          Demo student selector; data is loaded from the LMS backend.
+      <div className="mb-6">
+        <h1 className="text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
+          My Assignments
+        </h1>
+        <p className="mt-1 text-sm text-[#6c6680]">
+          View published work, submit files, and check your results.
         </p>
       </div>
 
-      {!student && (
-        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-          No demo student is available.
+      {studentId === null && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+          Your account is not linked to a student record yet. Please contact your administrator.
         </p>
       )}
 
@@ -153,7 +103,7 @@ export default function StudentAssignments() {
         </p>
       )}
 
-      {student && visibleAssignments.length === 0 && (
+      {studentId !== null && !loading && !loadError && visibleAssignments.length === 0 && (
         <div className="rounded-2xl bg-white p-8 text-center shadow-[0_2px_9px_rgba(65,47,105,0.07)]">
           <p className="font-semibold text-[#35304a]">No assignments yet</p>
           <p className="mt-1 text-sm text-[#6c6680]">
@@ -163,12 +113,9 @@ export default function StudentAssignments() {
       )}
 
       <div className="grid gap-4">
-        {student &&
+        {studentId !== null &&
           visibleAssignments.map((assignment) => {
-            const submission =
-              student.id === undefined
-                ? undefined
-                : getStudentSubmission(assignment, student.id);
+            const submission = getStudentSubmission(assignment, studentId);
             const isUpcoming =
               new Date(assignment.posting_date).getTime() > now;
             const isPastDue = new Date(assignment.due_date).getTime() < now;

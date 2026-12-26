@@ -5,7 +5,8 @@ import { Icon } from '../components/Icon'
 import { createBatch, deleteBatch, getApiErrorMessage, getBatches, updateBatch, updateBatchStatus } from '../services/batches'
 import type { Batch, BatchStatus, CreateBatchPayload } from '../types/batch'
 
-export function MyBatchesPage() {
+/** Trainers get a read-only list: only admins can create, edit or delete batches. */
+export function MyBatchesPage({ readOnly = false }: { readOnly?: boolean }) {
   const [batches, setBatches] = useState<Batch[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -106,11 +107,13 @@ export function MyBatchesPage() {
         <div>
           <div className="eyebrow"><span className="eyebrow-dot" /> YOUR LEARNING SPACE</div>
           <h1>My Batches</h1>
-          <p>View, create, and delete learning batches.</p>
+          <p>{readOnly ? 'View the batches you teach.' : 'View, create, and delete learning batches.'}</p>
         </div>
-        <button type="button" className="button button-primary create-button" onClick={() => setModalOpen(true)}>
-          <Icon name="plus" size={18} /> Create Batch
-        </button>
+        {!readOnly && (
+          <button type="button" className="button button-primary create-button" onClick={() => setModalOpen(true)}>
+            <Icon name="plus" size={18} /> Create Batch
+          </button>
+        )}
       </section>
 
       <section className="batches-section">
@@ -136,6 +139,7 @@ export function MyBatchesPage() {
             onDelete={(batch) => { setDeleteError(''); setBatchToDelete(batch) }}
             onStatusChange={handleStatusChange}
             isStatusUpdating={isStatusUpdating}
+            readOnly={readOnly}
           />
         )}
       </section>

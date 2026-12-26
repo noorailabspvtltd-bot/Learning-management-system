@@ -173,7 +173,10 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
-    # Each attendance/batch view sets its own permission_classes.
-    # No global IsAuthenticated yet: students and assignments have no login flow.
+    # Every API needs a login unless a view says otherwise (only the token
+    # endpoints do). Each view still sets its own role permissions.
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
     "URL_FORMAT_OVERRIDE": None,
 }
