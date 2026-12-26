@@ -1,12 +1,26 @@
 from rest_framework import serializers
 from .models import Batch
 from students.models import Student
+from accounts.models import Trainer
+from courses.models import PracticeCourse
 
 
 MAX_BATCH_STUDENTS = 500
 
 
 class BatchSerializer(serializers.ModelSerializer):
+    course_name = serializers.CharField(source="course.title", read_only=True)
+    trainer_name = serializers.CharField(source="trainer.name", read_only=True)
+    course = serializers.PrimaryKeyRelatedField(
+        queryset=PracticeCourse.objects.all(),
+        required=False,
+        allow_null=False,
+    )
+    trainer = serializers.PrimaryKeyRelatedField(
+        queryset=Trainer.objects.all(),
+        required=False,
+        allow_null=False,
+    )
     students = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=Student.objects.filter(is_active=True),
@@ -36,7 +50,37 @@ class BatchSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate_course(self, value):
+        if value is None and self.instance is None:
+            raise serializers.ValidationError("A course is required.")
+        return value
+
+    def validate_trainer(self, value):
+        if value is None:
+            if self.instance is None:
+                raise serializers.ValidationError("A trainer is required.")
+            return value
+        if not value.is_active:
+            raise serializers.ValidationError("The selected trainer profile is inactive.")
+        if not value.user.is_active:
+            raise serializers.ValidationError("The selected trainer account is inactive.")
+        if not value.user.groups.filter(name="TRAINER").exists():
+            raise serializers.ValidationError(
+                "The selected user does not have the TRAINER role."
+            )
+        return value
+
     def validate(self, attrs):
+        if self.instance is None:
+            if "course" not in attrs or attrs["course"] is None:
+                raise serializers.ValidationError(
+                    {"course": "A course is required."}
+                )
+            if "trainer" not in attrs or attrs["trainer"] is None:
+                raise serializers.ValidationError(
+                    {"trainer": "A trainer is required."}
+                )
+
         start_date = attrs.get("start_date")
         end_date = attrs.get("end_date")
         if self.instance is not None:

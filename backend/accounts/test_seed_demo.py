@@ -115,6 +115,12 @@ class SeedDemoCommandTests(TestCase):
         run_seed()
 
         self.assertEqual(counts(), first)
+        python_batch = Batch.objects.get(batch_code="DEMO-PY-01")
+        web_batch = Batch.objects.get(batch_code="DEMO-WEB-01")
+        self.assertEqual(python_batch.course.title, "Python Fundamentals")
+        self.assertEqual(python_batch.trainer.user.username, "trainer1")
+        self.assertEqual(web_batch.course.title, "Web Development Basics")
+        self.assertEqual(web_batch.trainer.user.username, "trainer2")
 
     def test_rerun_updates_the_password(self):
         run_seed()

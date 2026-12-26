@@ -4,11 +4,14 @@ import type {
   BatchOption,
   Paginated,
 } from "../types/attendance";
+import { tokenStorage } from "../auth/tokenStorage";
 import api from "./client";
 
 const responseCache = new Map<string, { expires: number; value: unknown }>();
 
 async function cachedGet<T>(key: string, request: () => Promise<T>, ttl = 30_000): Promise<T> {
+  // Per login, so the next user on this computer never sees the previous user's data.
+  key = `${tokenStorage.getAccess()}:${key}`;
   const cached = responseCache.get(key);
   if (cached && cached.expires > Date.now()) {
     return cached.value as T;

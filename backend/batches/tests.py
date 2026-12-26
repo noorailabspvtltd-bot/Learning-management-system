@@ -5,7 +5,9 @@ from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from .models import Batch
+from accounts.models import Trainer
 from students.models import Student
+from courses.models import PracticeCourse
 
 
 User = get_user_model()
@@ -128,6 +130,17 @@ class BatchCrudAndValidationTests(APITestCase):
             is_staff=True,
         )
         self.client.force_authenticate(self.staff)
+        self.course = PracticeCourse.objects.create(
+            title="AI Foundations",
+            description="AI foundations course",
+        )
+        trainer_user = User.objects.create_user(
+            username="batch-course-trainer",
+            password="test-password",
+        )
+        trainer_group, _ = Group.objects.get_or_create(name="TRAINER")
+        trainer_user.groups.add(trainer_group)
+        self.trainer = Trainer.objects.create(user=trainer_user)
         self.payload = {
             "name": "AI Foundations",
             "batch_code": "AI-2026-01",
@@ -135,7 +148,15 @@ class BatchCrudAndValidationTests(APITestCase):
             "end_date": "2026-12-15",
             "max_students": 20,
             "status": Batch.Status.PLANNED,
+            "course": self.course.pk,
+            "trainer": self.trainer.pk,
         }
+
+    def orm_payload(self, **overrides):
+        payload = {**self.payload, **overrides}
+        payload["course"] = self.course
+        payload["trainer"] = self.trainer
+        return payload
 
     def test_staff_can_create_retrieve_update_transition_and_delete_batch(self):
         created = self.client.post("/api/batches/", self.payload, format="json")
@@ -179,7 +200,7 @@ class BatchCrudAndValidationTests(APITestCase):
 
     def test_ongoing_batch_cannot_be_deleted(self):
         batch = Batch.objects.create(
-            **{**self.payload, "status": Batch.Status.ONGOING},
+            **self.orm_payload(status=Batch.Status.ONGOING),
         )
 
         response = self.client.delete(f"/api/batches/{batch.pk}/")
@@ -192,7 +213,7 @@ class BatchCrudAndValidationTests(APITestCase):
         )
 
     def test_invalid_batch_updates_are_rejected_without_changing_existing_values(self):
-        batch = Batch.objects.create(**self.payload)
+        batch = Batch.objects.create(**self.orm_payload())
         invalid_updates = (
             {"end_date": "2026-11-30"},
             {"max_students": 0},
@@ -350,11 +371,10 @@ class BatchCrudAndValidationTests(APITestCase):
         )
         for index, (current_status, next_status) in enumerate(allowed_transitions, start=1):
             batch = Batch.objects.create(
-                **{
-                    **self.payload,
-                    "batch_code": f"TRANSITION-{index:02d}",
-                    "status": current_status,
-                },
+                **self.orm_payload(
+                    batch_code=f"TRANSITION-{index:02d}",
+                    status=current_status,
+                ),
             )
             with self.subTest(current=current_status, next=next_status):
                 response = self.client.patch(
@@ -385,11 +405,10 @@ class BatchCrudAndValidationTests(APITestCase):
         )
         for index, (current_status, next_status) in enumerate(invalid_transitions, start=1):
             batch = Batch.objects.create(
-                **{
-                    **self.payload,
-                    "batch_code": f"INVALID-TRANSITION-{index:02d}",
-                    "status": current_status,
-                },
+                **self.orm_payload(
+                    batch_code=f"INVALID-TRANSITION-{index:02d}",
+                    status=current_status,
+                ),
             )
             with self.subTest(current=current_status, next=next_status):
                 response = self.client.patch(
@@ -404,9 +423,9 @@ class BatchCrudAndValidationTests(APITestCase):
 
     def test_database_constraints_reject_invalid_batch_data(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Batch.objects.create(**{**self.payload, "max_students": 0})
+            Batch.objects.create(**self.orm_payload(max_students=0))
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Batch.objects.create(**{**self.payload, "end_date": "2026-11-30"})
+            Batch.objects.create(**self.orm_payload(end_date="2026-11-30"))
 
 
 class BatchSessionAuthenticationTests(APITestCase):
@@ -416,6 +435,14 @@ class BatchSessionAuthenticationTests(APITestCase):
             password="test-password",
             is_staff=True,
         )
+        self.course = PracticeCourse.objects.create(title="Session Test Course")
+        trainer_group, _ = Group.objects.get_or_create(name="TRAINER")
+        trainer_user = User.objects.create_user(
+            username="session-trainer",
+            password="test-password",
+        )
+        trainer_user.groups.add(trainer_group)
+        self.trainer = Trainer.objects.create(user=trainer_user)
 
     def test_existing_staff_session_can_access_batch_list(self):
         self.client.force_login(self.staff)
@@ -434,6 +461,8 @@ class BatchSessionAuthenticationTests(APITestCase):
             "end_date": "2026-12-10",
             "max_students": 10,
             "status": Batch.Status.PLANNED,
+            "course": self.course.pk,
+            "trainer": self.trainer.pk,
         }
 
         missing_token = csrf_client.post("/api/batches/", payload, format="json")
@@ -447,3 +476,367 @@ class BatchSessionAuthenticationTests(APITestCase):
             HTTP_X_CSRFTOKEN=csrf_client.cookies["csrftoken"].value,
         )
         self.assertEqual(accepted.status_code, status.HTTP_201_CREATED)
+
+
+class BatchRelationshipAndEnrollmentTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="batch-admin",
+            password="test-password",
+            is_staff=True,
+        )
+        admin_group, _ = Group.objects.get_or_create(name="ADMIN")
+        self.admin.groups.add(admin_group)
+        self.client.force_authenticate(self.admin)
+
+        self.course = PracticeCourse.objects.create(title="Django REST")
+        trainer_group, _ = Group.objects.get_or_create(name="TRAINER")
+        trainer_user = User.objects.create_user(
+            username="assigned-trainer",
+            password="test-password",
+        )
+        trainer_user.groups.add(trainer_group)
+        self.trainer = Trainer.objects.create(user=trainer_user)
+
+        self.batch_payload = {
+            "name": "Django REST 2026",
+            "batch_code": "DRF-2026",
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-31",
+            "max_students": 2,
+            "status": Batch.Status.PLANNED,
+            "course": self.course.pk,
+            "trainer": self.trainer.pk,
+        }
+
+    def create_batch(self, **overrides):
+        payload = {**self.batch_payload, **overrides}
+        return self.client.post("/api/batches/", payload, format="json")
+
+    def test_relationship_creation_and_retrieval(self):
+        response = self.create_batch()
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["course"], self.course.pk)
+        self.assertEqual(response.data["trainer"], self.trainer.pk)
+        self.assertEqual(response.data["course_name"], self.course.title)
+        self.assertEqual(response.data["trainer_name"], self.trainer.name)
+
+        batch = Batch.objects.get(pk=response.data["id"])
+        self.assertEqual(batch.course, self.course)
+        self.assertEqual(batch.trainer, self.trainer)
+
+    def test_missing_course_or_trainer_is_rejected(self):
+        payload = {**self.batch_payload}
+        payload.pop("course")
+        response = self.client.post("/api/batches/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("course", response.data)
+
+        payload = {**self.batch_payload, "batch_code": "DRF-2026-B"}
+        payload.pop("trainer")
+        response = self.client.post("/api/batches/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("trainer", response.data)
+
+    def test_invalid_course_and_trainer_ids_are_rejected(self):
+        response = self.create_batch(
+            batch_code="BAD-COURSE",
+            course=999999,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("course", response.data)
+
+        response = self.create_batch(
+            batch_code="BAD-TRAINER",
+            trainer=999999,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("trainer", response.data)
+
+    def test_trainer_without_role_is_rejected(self):
+        user = User.objects.create_user(
+            username="no-trainer-role",
+            password="test-password",
+        )
+        trainer = Trainer.objects.create(user=user)
+
+        response = self.create_batch(
+            batch_code="NO-TRAINER-ROLE",
+            trainer=trainer.pk,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("trainer", response.data)
+
+    def test_inactive_trainer_profile_or_account_is_rejected(self):
+        inactive_profile = Trainer.objects.create(
+            user=User.objects.create_user(
+                username="inactive-profile",
+                password="test-password",
+                is_active=True,
+            ),
+            is_active=False,
+        )
+        inactive_profile.user.groups.add(
+            Group.objects.get(name="TRAINER")
+        )
+        response = self.create_batch(
+            batch_code="INACTIVE-PROFILE",
+            trainer=inactive_profile.pk,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        inactive_user = User.objects.create_user(
+            username="inactive-trainer-account",
+            password="test-password",
+            is_active=False,
+        )
+        inactive_user.groups.add(Group.objects.get(name="TRAINER"))
+        inactive_account = Trainer.objects.create(user=inactive_user)
+        response = self.create_batch(
+            batch_code="INACTIVE-ACCOUNT",
+            trainer=inactive_account.pk,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_regular_and_anonymous_users_cannot_manage_relationships_or_rosters(self):
+        regular = User.objects.create_user(
+            username="regular-user",
+            password="test-password",
+        )
+        self.client.force_authenticate(regular)
+        response = self.create_batch()
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        batch = Batch.objects.create(
+            name="Protected",
+            batch_code="PROTECTED",
+            start_date="2026-12-01",
+            end_date="2026-12-31",
+            max_students=2,
+            course=self.course,
+            trainer=self.trainer,
+        )
+        student = Student.objects.create(
+            first_name="Unauthorized",
+            last_name="Student",
+            email="unauthorized@student.example",
+        )
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": student.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(None)
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": student.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_successful_enrolment_duplicate_capacity_and_terminal_status(self):
+        batch_response = self.create_batch()
+        batch = Batch.objects.get(pk=batch_response.data["id"])
+        first = Student.objects.create(
+            first_name="First",
+            last_name="Student",
+            email="first-enrol@student.example",
+        )
+        second = Student.objects.create(
+            first_name="Second",
+            last_name="Student",
+            email="second-enrol@student.example",
+        )
+
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": first.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(batch.students.filter(pk=first.pk).exists())
+
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": first.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": second.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        third = Student.objects.create(
+            first_name="Third",
+            last_name="Student",
+            email="third-enrol@student.example",
+        )
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": third.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+        batch.status = Batch.Status.CANCELLED
+        batch.save(update_fields=["status"])
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": third.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(batch.students.filter(pk=third.pk).exists())
+
+        batch.status = Batch.Status.COMPLETED
+        batch.save(update_fields=["status"])
+        third = Student.objects.create(
+            first_name="Terminal",
+            last_name="Student",
+            email="terminal-enrol@student.example",
+        )
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": third.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_enrolment_rejects_missing_batch_student_and_inactive_student(self):
+        student = Student.objects.create(
+            first_name="Missing",
+            last_name="Links",
+            email="missing-enrol@student.example",
+        )
+        response = self.client.post(
+            "/api/batches/999999/enrol/",
+            {"student_id": student.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        batch = Batch.objects.create(
+            name="Existing",
+            batch_code="EXISTING-ENROL",
+            start_date="2026-12-01",
+            end_date="2026-12-31",
+            max_students=10,
+            course=self.course,
+            trainer=self.trainer,
+        )
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": 999999},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        inactive = Student.objects.create(
+            first_name="Inactive",
+            last_name="Student",
+            email="inactive-enrol@student.example",
+            is_active=False,
+        )
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {"student_id": inactive.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        response = self.client.post(
+            f"/api/batches/{batch.pk}/enrol/",
+            {},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_successful_removal_preserves_student_and_handles_unenrolled(self):
+        batch = Batch.objects.create(
+            name="Removal",
+            batch_code="REMOVAL-2026",
+            start_date="2026-12-01",
+            end_date="2026-12-31",
+            max_students=10,
+            course=self.course,
+            trainer=self.trainer,
+        )
+        student = Student.objects.create(
+            first_name="Remove",
+            last_name="Me",
+            email="remove-me@student.example",
+        )
+        batch.students.add(student)
+
+        response = self.client.delete(
+            f"/api/batches/{batch.pk}/students/{student.pk}/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(batch.students.filter(pk=student.pk).exists())
+        self.assertTrue(Student.objects.filter(pk=student.pk).exists())
+
+        response = self.client.delete(
+            f"/api/batches/{batch.pk}/students/{student.pk}/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_removal_rejects_invalid_batch_and_student(self):
+        batch = Batch.objects.create(
+            name="Invalid Removal",
+            batch_code="INVALID-REMOVAL",
+            start_date="2026-12-01",
+            end_date="2026-12-31",
+            max_students=10,
+            course=self.course,
+            trainer=self.trainer,
+        )
+
+        response = self.client.delete(
+            f"/api/batches/{batch.pk}/students/999999/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        response = self.client.delete(
+            "/api/batches/999999/students/999999/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_anonymous_and_regular_users_cannot_remove_students(self):
+        batch = Batch.objects.create(
+            name="Protected Removal",
+            batch_code="PROTECTED-REMOVAL",
+            start_date="2026-12-01",
+            end_date="2026-12-31",
+            max_students=10,
+            course=self.course,
+            trainer=self.trainer,
+        )
+        student = Student.objects.create(
+            first_name="Protected",
+            last_name="Student",
+            email="protected-removal@student.example",
+        )
+        batch.students.add(student)
+        regular = User.objects.create_user(
+            username="regular-removal",
+            password="test-password",
+        )
+
+        self.client.force_authenticate(regular)
+        response = self.client.delete(
+            f"/api/batches/{batch.pk}/students/{student.pk}/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(None)
+        response = self.client.delete(
+            f"/api/batches/{batch.pk}/students/{student.pk}/remove/"
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(batch.students.filter(pk=student.pk).exists())

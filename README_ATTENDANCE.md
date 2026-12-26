@@ -31,7 +31,7 @@ Create batches, sessions, and attendance using the existing APIs or Django admin
 
 ### Trainer APIs
 
-Admins and trainers only (`IsAdminOrTrainer`). Attendance API paths include:
+Admins and trainers only (`IsAdminOrTrainer`). A trainer only sees and manages their own batches (`Batch.trainer`); another trainer's batch returns 403. Admins see everything. Bulk marking only accepts students enrolled in the batch, and saves nothing if any record is refused. Attendance API paths include:
 
 - `/api/batches/`
 - `/api/attendance/dashboard`

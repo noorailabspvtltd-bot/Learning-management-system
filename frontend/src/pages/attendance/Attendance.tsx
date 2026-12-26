@@ -21,7 +21,7 @@ export default function Attendance() {
 
   const [month, setMonth] = useState(monthOptions[0].value);
   const [batchId, setBatchId] = useState("");
-  const [batches, setBatches] = useState<BatchOption[]>([]);
+  const [batches, setBatches] = useState<BatchOption[] | null>(null); // null while loading
   const [dashboard, setDashboard] = useState<AttendanceDashboard | null>(null);
   const [students, setStudents] = useState<AttendanceReportRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +68,17 @@ export default function Attendance() {
     }
   };
 
+  if (batches?.length === 0) {
+    return (
+      <>
+        <h1 className="mb-7 text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">Attendance</h1>
+        <p role="status" className="rounded-2xl bg-[#f1edfb] p-6 text-sm font-medium text-[#625a7b]">
+          No batches assigned to you.
+        </p>
+      </>
+    );
+  }
+
   return (
     <>
       <h1 className="mb-7 text-[34px] font-bold tracking-[-0.045em] text-[#19172c]">
@@ -89,7 +100,7 @@ export default function Attendance() {
               className="h-11 appearance-none rounded-xl border border-[#e6e0f5] bg-white px-4 pr-10 text-sm font-semibold text-[#35304a]"
             >
               <option value="">All Batches</option>
-              {batches.map((batch) => (
+              {batches?.map((batch) => (
                 <option key={batch.id} value={batch.id}>{batch.name}</option>
               ))}
             </select>
