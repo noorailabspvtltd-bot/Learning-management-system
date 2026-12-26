@@ -1,8 +1,20 @@
+import { isAxiosError } from "axios";
 import { ArrowLeft, Download, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAssignment, gradeSubmission } from "../../api/assignmentApi";
+import { getApiErrorMessage } from "../../api/client";
 import type { Assignment } from "../../types/assignment";
+
+// The server answers a bad grade with {"marks": "..."}: show that text as it is.
+function gradeErrorMessage(error: unknown) {
+  if (isAxiosError(error)) {
+    const marks: unknown = (error.response?.data as { marks?: unknown } | undefined)?.marks;
+    const text = Array.isArray(marks) ? marks.join(" ") : marks;
+    if (typeof text === "string" && text) return text;
+  }
+  return getApiErrorMessage(error);
+}
 
 function formatDate(iso: string) {
   const date = new Date(iso);
@@ -69,12 +81,20 @@ export default function AssignmentSubmissions() {
       }));
       return;
     }
+    const markNumber = Number(markValue);
+    if (Number.isNaN(markNumber) || markNumber < 0 || markNumber > assignment.max_marks) {
+      setErrors((current) => ({
+        ...current,
+        [submissionId]: `Marks must be between 0 and ${assignment.max_marks}.`,
+      }));
+      return;
+    }
 
     try {
       const response = await gradeSubmission(
         assignment.id,
         submissionId,
-        Number(markValue),
+        markNumber,
         feedback[submissionId] ?? "",
       );
       setErrors((current) => {
@@ -96,8 +116,7 @@ export default function AssignmentSubmissions() {
     } catch (error) {
       setErrors((current) => ({
         ...current,
-        [submissionId]:
-          error instanceof Error ? error.message : "Could not save this grade.",
+        [submissionId]: gradeErrorMessage(error),
       }));
     }
   };

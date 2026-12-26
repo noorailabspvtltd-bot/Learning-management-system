@@ -49,9 +49,13 @@ class PracticeCourseViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
 
-        # Students only see published courses (a draft opens as 404).
+        # Students only see published courses of their own batches
+        # (anything else opens as 404).
         if IsStudent().has_permission(self.request, self):
-            return queryset.filter(is_published=True)
+            student = get_linked_student(self.request.user)
+            return queryset.filter(
+                is_published=True, batches__students=student
+            ).distinct()
 
         return queryset
 
@@ -65,7 +69,10 @@ class LessonViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
 
         if IsStudent().has_permission(self.request, self):
-            return queryset.filter(course__is_published=True)
+            student = get_linked_student(self.request.user)
+            return queryset.filter(
+                course__is_published=True, course__batches__students=student
+            ).distinct()
 
         return queryset
 
