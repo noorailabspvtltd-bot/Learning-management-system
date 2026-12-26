@@ -114,7 +114,10 @@ function CourseManagement() {
     setLessonsLoading(true);
 
     try {
-      const lessonList = await fetchAllPages<Lesson>(LESSON_API_URL);
+      // Syllabus order: lessons in the order they were added.
+      const lessonList = (await fetchAllPages<Lesson>(LESSON_API_URL)).sort(
+        (a, b) => a.id - b.id
+      );
 
       const groupedLessons: Record<number, Lesson[]> = {};
 
