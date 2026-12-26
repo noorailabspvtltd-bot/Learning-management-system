@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpen,
   CalendarDays,
   CheckSquare,
@@ -31,6 +32,7 @@ export const trainerMenu: MenuItem[] = [
   { label: "My Batches", path: "/trainer/batches", icon: BookOpen },
   { label: "Attendance", path: "/trainer/attendance", icon: CheckSquare },
   { label: "Assignments", path: "/trainer/assignments", icon: ClipboardList },
+  { label: "Assessments", path: "/trainer/assessments", icon: BarChart3 },
   { label: "Courses", path: "/trainer/courses", icon: GraduationCap },
 ];
 

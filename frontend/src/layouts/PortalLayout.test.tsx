@@ -54,6 +54,7 @@ describe("portal layouts", () => {
       ["My Batches", "/trainer/batches"],
       ["Attendance", "/trainer/attendance"],
       ["Assignments", "/trainer/assignments"],
+      ["Assessments", "/trainer/assessments"],
       ["Courses", "/trainer/courses"],
     ]);
   });
