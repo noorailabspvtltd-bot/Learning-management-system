@@ -1,7 +1,15 @@
+from datetime import date
+
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.test import TestCase
+from django.contrib.auth import get_user_model
+
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from accounts.models import Trainer
+from batches.models import Batch
 
 from .models import Student
 
@@ -36,6 +44,16 @@ class StudentModelTests(TestCase):
 class StudentApiTests(APITestCase):
     list_url = reverse("student-list")
 
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="student-api-test",
+            password="test-password",
+        )
+        admin_group, _ = Group.objects.get_or_create(name="ADMIN")
+        self.user.groups.add(admin_group)
+        self.client.force_authenticate(user=self.user)
+
     def create_student(self, **overrides):
         data = {
             "first_name": "Aditi",
@@ -49,13 +67,104 @@ class StudentApiTests(APITestCase):
         data.update(overrides)
         return Student.objects.create(**data)
 
+    def test_unauthenticated_users_cannot_access_student_api(self):
+        self.client.force_authenticate(user=None)
+
+        student = self.create_student()
+        detail_url = reverse("student-detail", args=[student.pk])
+
+        responses = [
+            self.client.get(self.list_url),
+            self.client.post(
+                self.list_url,
+                {
+                    "first_name": "Test",
+                    "last_name": "User",
+                    "email": "test@example.com",
+                },
+                format="json",
+            ),
+            self.client.get(detail_url),
+            self.client.patch(
+                detail_url,
+                {"first_name": "Updated"},
+                format="json",
+            ),
+            self.client.delete(detail_url),
+        ]
+
+        for response in responses:
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_401_UNAUTHORIZED,
+            )
+
+        student.refresh_from_db()
+        self.assertEqual(student.first_name, "Aditi")
+
     def test_list_returns_empty_paginated_results(self):
         response = self.client.get(self.list_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 0)
         self.assertEqual(response.data["results"], [])
+    def test_student_can_only_see_own_profile(self):
+        student_user = get_user_model().objects.create_user(
+            username="linked-student",
+            password="test-password",
+        )
+        student_group, _ = Group.objects.get_or_create(name="STUDENT")
+        student_user.groups.add(student_group)
 
+        own_student = self.create_student(
+            user=student_user,
+        )
+        self.create_student(
+            first_name="Other",
+            last_name="Student",
+            email="other@example.com",
+        )
+
+        self.client.force_authenticate(user=student_user)
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["id"],
+            own_student.id,
+        )
+
+    def test_student_cannot_retrieve_another_students_profile(self):
+        student_user = get_user_model().objects.create_user(
+            username="linked-student-detail",
+            password="test-password",
+        )
+        student_group, _ = Group.objects.get_or_create(name="STUDENT")
+        student_user.groups.add(student_group)
+
+        own_student = self.create_student(user=student_user)
+        other_student = self.create_student(
+            first_name="Other",
+            last_name="Student",
+            email="other@example.com",
+        )
+
+        self.client.force_authenticate(user=student_user)
+
+        own_response = self.client.get(
+            reverse("student-detail", args=[own_student.pk])
+        )
+        other_response = self.client.get(
+            reverse("student-detail", args=[other_student.pk])
+        )
+
+        self.assertEqual(own_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            other_response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
     def test_create_returns_student_and_persists_it(self):
         payload = {
             "first_name": "Aditi",
@@ -181,3 +290,100 @@ class StudentApiTests(APITestCase):
         self.assertEqual(len(response.data["results"]), 2)
         self.assertIsNotNone(response.data["previous"])
         self.assertIsNone(response.data["next"])
+
+    def make_user(self, username, role):
+        user = get_user_model().objects.create_user(
+            username=username,
+            password="test-password",
+        )
+        group, _ = Group.objects.get_or_create(name=role)
+        user.groups.add(group)
+        return user
+
+    def make_trainer(self, username):
+        user = self.make_user(username, "TRAINER")
+        trainer = Trainer.objects.create(user=user)
+        return user, trainer
+
+    def make_batch(self, code, trainer):
+        return Batch.objects.create(
+            name=f"Batch {code}",
+            batch_code=code,
+            start_date=date(2027, 1, 1),
+            end_date=date(2027, 3, 1),
+            trainer=trainer,
+        )
+
+    def test_student_cannot_create_update_or_delete_students(self):
+        student_user = self.make_user("student-writer", "STUDENT")
+        own_student = self.create_student(user=student_user)
+        self.client.force_authenticate(user=student_user)
+
+        create = self.client.post(
+            self.list_url,
+            {"first_name": "New", "last_name": "Person", "email": "new@example.com"},
+            format="json",
+        )
+        detail_url = reverse("student-detail", args=[own_student.pk])
+        update = self.client.patch(detail_url, {"is_active": False}, format="json")
+        delete = self.client.delete(detail_url)
+
+        self.assertEqual(create.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(update.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(delete.status_code, status.HTTP_403_FORBIDDEN)
+        own_student.refresh_from_db()
+        self.assertTrue(own_student.is_active)
+        self.assertEqual(Student.objects.count(), 1)
+
+    def test_trainer_cannot_create_update_or_delete_students(self):
+        trainer_user, trainer = self.make_trainer("trainer-writer")
+        student = self.create_student()
+        self.make_batch("T-W", trainer).students.add(student)
+        self.client.force_authenticate(user=trainer_user)
+
+        create = self.client.post(
+            self.list_url,
+            {"first_name": "New", "last_name": "Person", "email": "new@example.com"},
+            format="json",
+        )
+        detail_url = reverse("student-detail", args=[student.pk])
+        update = self.client.patch(detail_url, {"first_name": "Changed"}, format="json")
+        delete = self.client.delete(detail_url)
+
+        self.assertEqual(create.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(update.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(delete.status_code, status.HTTP_403_FORBIDDEN)
+        student.refresh_from_db()
+        self.assertEqual(student.first_name, "Aditi")
+        self.assertEqual(Student.objects.count(), 1)
+
+    def test_trainer_only_sees_students_in_own_batches(self):
+        trainer_user, trainer = self.make_trainer("trainer-reader")
+        _, other_trainer = self.make_trainer("trainer-other")
+        mine = self.create_student()
+        theirs = self.create_student(
+            first_name="Other", last_name="Student", email="other@example.com"
+        )
+        self.make_batch("T-MINE", trainer).students.add(mine)
+        self.make_batch("T-OTHER", other_trainer).students.add(theirs)
+        self.client.force_authenticate(user=trainer_user)
+
+        response = self.client.get(self.list_url)
+        other_detail = self.client.get(reverse("student-detail", args=[theirs.pk]))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]], [mine.id]
+        )
+        self.assertEqual(other_detail.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_user_without_a_role_cannot_access_students(self):
+        self.create_student()
+        no_role_user = get_user_model().objects.create_user(
+            username="no-role", password="test-password"
+        )
+        self.client.force_authenticate(user=no_role_user)
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
