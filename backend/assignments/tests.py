@@ -9,8 +9,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.test import TransactionTestCase
 from rest_framework import status
+from django.contrib.auth.models import Group, User
 from rest_framework.test import APITestCase
 
+from accounts.models import Trainer
 from batches.models import Batch
 from courses.models import PracticeCourse
 from students.models import Student
@@ -61,6 +63,31 @@ class AssignmentAPITests(APITestCase):
         )
         self.assignment.batches.add(self.batch, self.other_batch)
         self.list_url = reverse("assignment-list")
+        self.admin = self.make_user("admin-user", "ADMIN")
+        self.client.force_authenticate(user=self.admin)
+
+    def make_user(self, username, role):
+        user = User.objects.create_user(username=username, password="test-password")
+        group, _ = Group.objects.get_or_create(name=role)
+        user.groups.add(group)
+        return user
+
+    def make_student_user(self, username, student):
+        user = self.make_user(username, "STUDENT")
+        student.user = user
+        student.save(update_fields=["user"])
+        return user
+
+    def make_trainer_user(self, username):
+        user = self.make_user(username, "TRAINER")
+        return user, Trainer.objects.create(user=user)
+
+    def publish(self):
+        self.assignment.status = Assignment.Status.PUBLISHED
+        self.assignment.save(update_fields=["status"])
+
+    def submissions_url(self, assignment=None):
+        return f"{self.list_url}{(assignment or self.assignment).pk}/submissions/"
 
     def test_list_assignments(self):
         response = self.client.get(self.list_url)
@@ -219,24 +246,187 @@ class AssignmentAPITests(APITestCase):
         self.assertFalse(response.data["legacy_links_pending"])
 
     def test_student_outside_assigned_batches_cannot_submit(self):
-        self.assignment.status = Assignment.Status.PUBLISHED
-        self.assignment.save(update_fields=["status"])
+        self.publish()
         outsider = Student.objects.create(
             first_name="Outside",
             last_name="Student",
             email="outside@example.com",
         )
+        self.client.force_authenticate(user=self.make_student_user("outsider", outsider))
         response = self.client.post(
-            f"{self.list_url}{self.assignment.pk}/submissions/",
-            {
-                "student": outsider.pk,
-                "file": SimpleUploadedFile("answer.txt", b"answer"),
-            },
+            self.submissions_url(),
+            {"file": SimpleUploadedFile("answer.txt", b"answer")},
             format="multipart",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        # The assignment is not visible to students outside its batches.
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(Assignment.objects.get(pk=self.assignment.pk).submissions.count(), 0)
+
+    def test_logged_out_users_cannot_read_or_change_assignments(self):
+        self.client.force_authenticate(user=None)
+        detail_url = f"{self.list_url}{self.assignment.pk}/"
+
+        responses = [
+            self.client.get(self.list_url),
+            self.client.get(detail_url),
+            self.client.patch(detail_url, {"title": "Hacked"}, format="json"),
+            self.client.delete(detail_url),
+            self.client.post(
+                self.submissions_url(),
+                {"file": SimpleUploadedFile("answer.txt", b"answer")},
+                format="multipart",
+            ),
+        ]
+
+        for response in responses:
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Assignment.objects.get(pk=self.assignment.pk).title, "Existing assignment")
+
+    def test_submission_is_saved_for_the_logged_in_student_only(self):
+        self.publish()
+        me, classmate = self.students
+        self.client.force_authenticate(user=self.make_student_user("me", me))
+
+        response = self.client.post(
+            self.submissions_url(),
+            # Trying to submit as a classmate: the server must ignore this.
+            {"student": classmate.pk, "file": SimpleUploadedFile("answer.txt", b"answer")},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        submission = self.assignment.submissions.get()
+        self.assertEqual(submission.student, me)
+        self.assertFalse(self.assignment.submissions.filter(student=classmate).exists())
+
+    def test_admin_and_trainer_cannot_submit_work(self):
+        self.publish()
+        trainer_user, trainer = self.make_trainer_user("trainer-submit")
+        self.batch.trainer = trainer
+        self.batch.save(update_fields=["trainer"])
+
+        for user in (self.admin, trainer_user):
+            self.client.force_authenticate(user=user)
+            response = self.client.post(
+                self.submissions_url(),
+                {"student": self.students[0].pk, "file": SimpleUploadedFile("a.txt", b"a")},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.assignment.submissions.count(), 0)
+
+    def test_student_sees_own_batch_work_and_only_own_submission(self):
+        self.publish()
+        me, classmate = self.students
+        self.assignment.submissions.create(
+            student=classmate, file=SimpleUploadedFile("theirs.txt", b"theirs")
+        )
+        draft = Assignment.objects.create(
+            title="Draft work",
+            description="Not ready",
+            instructions="Not ready",
+            course=self.course,
+            posting_date=timezone.now(),
+            due_date=timezone.now() + timedelta(days=7),
+            max_marks=10,
+        )
+        draft.batches.add(self.batch)
+        other = Assignment.objects.create(
+            title="Other batch work",
+            description="For another batch",
+            instructions="For another batch",
+            course=self.other_course,
+            posting_date=timezone.now(),
+            due_date=timezone.now() + timedelta(days=7),
+            max_marks=10,
+            status=Assignment.Status.PUBLISHED,
+        )
+        other.batches.add(self.mismatched_batch)
+        self.client.force_authenticate(user=self.make_student_user("me", me))
+
+        response = self.client.get(self.list_url)
+        submissions = self.client.get(self.submissions_url())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in response.data["results"]], [self.assignment.id])
+        self.assertEqual(response.data["results"][0]["submissions"], [])
+        self.assertEqual(submissions.status_code, status.HTTP_200_OK)
+        self.assertEqual(submissions.data, [])
+
+    def test_student_cannot_create_edit_or_delete_assignments(self):
+        self.publish()
+        self.client.force_authenticate(user=self.make_student_user("me", self.students[0]))
+        detail_url = f"{self.list_url}{self.assignment.pk}/"
+
+        self.assertEqual(
+            self.client.patch(detail_url, {"title": "Changed"}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.delete(detail_url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.post(self.list_url, {"title": "New"}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_trainer_only_sees_and_edits_own_batch_assignments(self):
+        trainer_user, trainer = self.make_trainer_user("trainer-own")
+        _, other_trainer = self.make_trainer_user("trainer-other")
+        self.batch.trainer = trainer
+        self.batch.save(update_fields=["trainer"])
+        self.mismatched_batch.trainer = other_trainer
+        self.mismatched_batch.save(update_fields=["trainer"])
+        other = Assignment.objects.create(
+            title="Other trainer work",
+            description="Not mine",
+            instructions="Not mine",
+            course=self.other_course,
+            posting_date=timezone.now(),
+            due_date=timezone.now() + timedelta(days=7),
+            max_marks=10,
+        )
+        other.batches.add(self.mismatched_batch)
+        self.client.force_authenticate(user=trainer_user)
+
+        listing = self.client.get(self.list_url)
+        edit_other = self.client.patch(
+            f"{self.list_url}{other.pk}/", {"title": "Taken over"}, format="json"
+        )
+        delete_other = self.client.delete(f"{self.list_url}{other.pk}/")
+
+        self.assertEqual([item["id"] for item in listing.data["results"]], [self.assignment.id])
+        self.assertEqual(edit_other.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(delete_other.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(Assignment.objects.get(pk=other.pk).title, "Other trainer work")
+
+    def test_trainer_cannot_assign_work_to_another_trainers_batch(self):
+        trainer_user, trainer = self.make_trainer_user("trainer-create")
+        _, other_trainer = self.make_trainer_user("trainer-elsewhere")
+        self.batch.trainer = trainer
+        self.batch.save(update_fields=["trainer"])
+        self.mismatched_batch.trainer = other_trainer
+        self.mismatched_batch.save(update_fields=["trainer"])
+        self.client.force_authenticate(user=trainer_user)
+        payload = {
+            "title": "New work",
+            "description": "Description",
+            "instructions": "Instructions",
+            "course": self.course.pk,
+            "posting_date": timezone.now().isoformat(),
+            "due_date": (timezone.now() + timedelta(days=3)).isoformat(),
+            "max_marks": 20,
+        }
+
+        blocked = self.client.post(
+            self.list_url, {**payload, "batches": [self.mismatched_batch.pk]}, format="json"
+        )
+        allowed = self.client.post(
+            self.list_url, {**payload, "batches": [self.batch.pk]}, format="json"
+        )
+
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("batches", blocked.data)
+        self.assertEqual(allowed.status_code, status.HTTP_201_CREATED)
 
     def test_reject_past_due_date(self):
         now = timezone.now()

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils import timezone
 
+from accounts.utils import get_linked_trainer, get_role
 from batches.models import Batch
 from .models import Assignment, AssignmentAttachment, AssignmentSubmission
 
@@ -120,6 +121,18 @@ class AssignmentSerializer(serializers.ModelSerializer):
             assignment.legacy_links_pending = False
             assignment.save(update_fields=["legacy_links_pending"])
         return assignment
+
+    def validate_batches(self, value):
+        # Trainers can only give assignments to their own batches.
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if get_role(user) == "TRAINER":
+            trainer = get_linked_trainer(user)
+            if any(batch.trainer_id != getattr(trainer, "id", None) for batch in value):
+                raise serializers.ValidationError(
+                    "You can only choose your own batches."
+                )
+        return value
 
     def get_batch_names(self, obj):
         return list(obj.batches.values_list("name", flat=True))

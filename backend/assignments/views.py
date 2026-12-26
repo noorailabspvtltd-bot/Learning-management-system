@@ -1,11 +1,30 @@
+from django.db.models import Prefetch
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
-from students.models import Student
+from accounts.permissions import IsAdminOrTrainer, IsStudent
+from accounts.utils import get_linked_student, get_linked_trainer, get_role
 from .models import Assignment, AssignmentAttachment, AssignmentSubmission
 from .serializers import AssignmentSerializer, AssignmentSubmissionSerializer
+
+
+class AssignmentPermission(BasePermission):
+    """
+    Everyone with a role can read. Only students submit work.
+    Only admins and trainers create, edit, close, delete and grade.
+    Which assignments each person can reach is limited in get_queryset.
+    """
+
+    def has_permission(self, request, view):
+        is_staff = IsAdminOrTrainer().has_permission(request, view)
+        is_student = IsStudent().has_permission(request, view)
+        if request.method in SAFE_METHODS:
+            return is_staff or is_student
+        if getattr(view, "action", None) == "submissions":
+            return is_student
+        return is_staff
 
 
 class AssignmentViewSet(viewsets.ModelViewSet):
@@ -14,6 +33,45 @@ class AssignmentViewSet(viewsets.ModelViewSet):
         .prefetch_related("attachments", "submissions", "batches")
     )
     serializer_class = AssignmentSerializer
+    permission_classes = [AssignmentPermission]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = super().get_queryset()
+        role = get_role(user)
+
+        if role == "ADMIN":
+            return queryset
+
+        if role == "TRAINER":
+            trainer = get_linked_trainer(user)
+            if trainer is None:
+                return Assignment.objects.none()
+            # Trainers only reach assignments given to their own batches.
+            return queryset.filter(batches__trainer=trainer).distinct()
+
+        if role == "STUDENT":
+            student = get_linked_student(user)
+            if student is None:
+                return Assignment.objects.none()
+            # Students see published or closed work for their batches,
+            # and only their own submission (never classmates').
+            return (
+                queryset.filter(batches__students=student)
+                .exclude(status=Assignment.Status.DRAFT)
+                .distinct()
+                .prefetch_related(None)
+                .prefetch_related(
+                    "attachments",
+                    "batches",
+                    Prefetch(
+                        "submissions",
+                        queryset=AssignmentSubmission.objects.filter(student=student),
+                    )
+                )
+            )
+
+        return Assignment.objects.none()
 
     def perform_create(self, serializer):
         assignment = serializer.save()
@@ -47,28 +105,27 @@ class AssignmentViewSet(viewsets.ModelViewSet):
     def submissions(self, request, pk=None):
         assignment = self.get_object()
         if request.method == "GET":
+            submissions = assignment.submissions.select_related("student")
+            if get_role(request.user) == "STUDENT":
+                submissions = submissions.filter(student=get_linked_student(request.user))
             return Response([
                 AssignmentSubmissionSerializer(item, context={"request": request}).data
-                for item in assignment.submissions.select_related("student")
+                for item in submissions
             ])
 
-        student_id = request.data.get("student")
+        # Work is always submitted as the logged-in student. Any "student"
+        # value sent by the browser is ignored.
+        student = get_linked_student(request.user)
         upload = request.FILES.get("file")
-        if not student_id or not upload:
+        if not upload:
             return Response(
-                {"detail": "Student and file are required."},
+                {"detail": "A file is required."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if assignment.status != Assignment.Status.PUBLISHED:
             return Response(
                 {"detail": "This assignment is not open for submissions."},
                 status=status.HTTP_400_BAD_REQUEST,
-            )
-        try:
-            student = Student.objects.get(pk=student_id)
-        except Student.DoesNotExist:
-            return Response(
-                {"detail": "Student not found."}, status=status.HTTP_404_NOT_FOUND
             )
         if not assignment.batches.filter(students=student).exists():
             return Response(
