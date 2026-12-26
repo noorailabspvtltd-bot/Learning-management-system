@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "./CourseManagement.css";
-import noorLogo from "../../assets/noor-ai-logo.jpeg";
 import client, { getApiErrorMessage } from "../../api/client";
+import { useAuth } from "../../auth/useAuth";
 
 type Course = {
   id: number;
@@ -22,8 +22,6 @@ type Lesson = {
   content: string;
   created_at?: string;
 };
-
-type Role = "Trainer" | "Student";
 
 // Paths are relative to the shared client, which adds "/api" and the login token.
 const API_URL = "/courses/";
@@ -63,24 +61,20 @@ async function fetchAllPages<T>(url: string): Promise<T[]> {
   return items;
 }
 
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? (JSON.parse(saved) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function CourseManagement() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [activePage, setActivePage] = useState("Courses");
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [role, setRole] = useState<Role>("Trainer");
-  const [showRoleMenu, setShowRoleMenu] = useState(false);
+
+  // The view follows the logged-in role. The API enforces the same rules:
+  // only admins change courses, admins and trainers manage lessons,
+  // and students get a read-only syllabus of published courses.
+  const { role } = useAuth();
+  const isStudent = role === "STUDENT";
+  const canManageCourses = role === "ADMIN";
+  const canManageLessons = role === "ADMIN" || role === "TRAINER";
 
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -94,11 +88,6 @@ function CourseManagement() {
   const [lessonsLoading, setLessonsLoading] = useState(false);
   const [lessonSaving, setLessonSaving] = useState(false);
 
-  // Progress remains browser-local until we build the Progress API.
-  const [progress, setProgress] = useState<
-    Record<number, Record<number, boolean>>
-  >(() => readStorage("lms_progress", {}));
-
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonDescription, setLessonDescription] = useState("");
   const [lessonContent, setLessonContent] = useState("");
@@ -107,10 +96,6 @@ function CourseManagement() {
     loadCourses();
     loadLessons();
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem("lms_progress", JSON.stringify(progress));
-  }, [progress]);
 
   async function loadCourses() {
     setLoading(true);
@@ -155,29 +140,17 @@ function CourseManagement() {
 );
 
   const filteredCourses = useMemo(() => {
-    const availableCourses =
-      role === "Student" ? publishedCourses : courses;
+    const availableCourses = isStudent ? publishedCourses : courses;
 
     return availableCourses.filter((course) =>
       `${course.title} ${course.description ?? ""}`
         .toLowerCase()
         .includes(search.toLowerCase())
     );
-  }, [courses, publishedCourses, search, role]);
+  }, [courses, publishedCourses, search, isStudent]);
 
   const publishedCount = publishedCourses.length;
   const draftCount = courses.length - publishedCount;
-
-  function switchRole(nextRole: Role) {
-    setRole(nextRole);
-    setShowRoleMenu(false);
-    setActivePage("Courses");
-    setSearch("");
-    setShowForm(false);
-    setEditingCourse(null);
-    setSelectedCourse(null);
-    setError("");
-  }
 
   function resetForm() {
     setTitle("");
@@ -291,12 +264,6 @@ function CourseManagement() {
         return updated;
       });
 
-      setProgress((current) => {
-        const updated = { ...current };
-        delete updated[id];
-        return updated;
-      });
-
       if (selectedCourse?.id === id) {
         setSelectedCourse(null);
       }
@@ -359,134 +326,18 @@ function CourseManagement() {
           current[selectedCourse.id] ?? []
         ).filter((lesson) => lesson.id !== lessonId),
       }));
-
-      setProgress((current) => {
-        const updated = { ...current };
-
-        if (updated[selectedCourse.id]) {
-          updated[selectedCourse.id] = {
-            ...updated[selectedCourse.id],
-          };
-
-          delete updated[selectedCourse.id][lessonId];
-        }
-
-        return updated;
-      });
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
   }
 
-  function toggleLessonComplete(lessonId: number) {
-    if (!selectedCourse) return;
-
-    setProgress((current) => ({
-      ...current,
-      [selectedCourse.id]: {
-        ...(current[selectedCourse.id] ?? {}),
-        [lessonId]: !(current[selectedCourse.id]?.[lessonId] ?? false),
-      },
-    }));
-  }
-
-  function getCourseProgress(courseId: number) {
-    const courseLessons = lessons[courseId] ?? [];
-
-    if (courseLessons.length === 0) return 0;
-
-    const completed = courseLessons.filter(
-      (lesson) => progress[courseId]?.[lesson.id]
-    ).length;
-
-    return Math.round(
-      (completed / courseLessons.length) * 100
-    );
-  }
-
   function openCourse(course: Course) {
     setSelectedCourse(course);
-    setActivePage("Courses");
     setError("");
   }
 
-  const trainerNavigation = [
-    ["▦", "Dashboard"],
-    ["▣", "My Batches"],
-    ["▷", "Live Classes"],
-    ["♙", "Students"],
-    ["▤", "Courses"],
-    ["☷", "Assignments"],
-    ["▥", "Assessments"],
-    ["☑", "Attendance"],
-    ["◷", "Reports"],
-    ["▱", "Resources"],
-    ["♧", "Announcements"],
-  ];
-
-  const navigation =
-    role === "Trainer"
-      ? trainerNavigation
-      : [["▤", "Courses"]];
-
-  const totalLessons = Object.values(lessons).reduce(
-    (total, courseLessons) => total + courseLessons.length,
-    0
-  );
-
-  const completedLessons = Object.entries(lessons).reduce(
-    (total, [courseId, courseLessons]) =>
-      total +
-      courseLessons.filter(
-        (lesson) => progress[Number(courseId)]?.[lesson.id]
-      ).length,
-    0
-  );
-
   return (
     <div className="app-shell course-module">
-      <aside className="sidebar">
-        <div className="brand">
-          <img className="brand-logo" src={noorLogo} alt="Noor AI Labs" />
-          <div>
-            <h2>Noor AI Labs</h2>
-            <span>LMS - {role}</span>
-          </div>
-        </div>
-
-        <nav className="side-nav">
-          {navigation.map(([icon, label]) => (
-            <button
-              key={label}
-              className={`nav-item ${
-                activePage === label ? "active" : ""
-              }`}
-              onClick={() => {
-                setActivePage(label);
-                setSelectedCourse(null);
-              }}
-            >
-              <span className="nav-icon">{icon}</span>
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon">?</div>
-            <div>
-              <strong>Need help?</strong>
-              <span>We're here for you.</span>
-            </div>
-          </div>
-
-          <div className="sidebar-footer">
-            Noor AI Labs · Learning made better
-          </div>
-        </div>
-      </aside>
-
       <main className="main-area">
         <header className="topbar">
           <div className="global-search">
@@ -498,231 +349,39 @@ function CourseManagement() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-
-          <div className="topbar-right">
-            <button className="notification" aria-label="Notifications">
-              ♧<i />
-            </button>
-
-            <div className="profile-avatar">
-              {role === "Trainer" ? "T" : "S"}
-            </div>
-
-            <div style={{ position: "relative" }}>
-              <button
-                className="profile-name"
-                onClick={() => setShowRoleMenu(!showRoleMenu)}
-                type="button"
-              >
-                <strong>{role}</strong>
-                <span>⌄</span>
-              </button>
-
-              {showRoleMenu && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "42px",
-                    right: 0,
-                    background: "#ffffff",
-                    padding: "8px",
-                    borderRadius: "12px",
-                    boxShadow: "0 8px 25px rgba(40,20,60,0.15)",
-                    minWidth: "145px",
-                    zIndex: 100,
-                  }}
-                >
-                  {(["Trainer", "Student"] as Role[]).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => switchRole(item)}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        padding: "12px",
-                        border: "none",
-                        borderRadius: "8px",
-                        background:
-                          role === item ? "#F0EAFB" : "#ffffff",
-                        color: "#282332",
-                        textAlign: "left",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {item === "Trainer" ? "♙ " : "♧ "}
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
         </header>
 
         <section className="page-content">
           <div className="page-heading">
             <div>
               <div className="eyebrow">
-                WORKSPACE / {role.toUpperCase()} /{" "}
-                {activePage.toUpperCase()}
+                WORKSPACE / {role ?? ""} / COURSES
               </div>
 
               <h1>
                 {selectedCourse
                   ? selectedCourse.title
-                  : activePage === "Reports"
-                    ? "Learning Reports"
-                    : role === "Trainer"
-                      ? activePage
-                      : "Available Courses"}
+                  : isStudent
+                    ? "My Courses"
+                    : "Courses"}
               </h1>
 
               <p>
                 {selectedCourse
-                  ? "Explore lessons and learning materials."
-                  : activePage === "Reports"
-                    ? "Monitor lesson completion and student learning progress."
-                    : role === "Trainer"
+                  ? "Course syllabus: the topics covered in live classes."
+                  : isStudent
+                    ? "See the syllabus for each of your courses."
+                    : canManageCourses
                       ? "Manage your learning content and keep everything organised."
-                      : "Explore published courses and discover something new to learn."}
+                      : "View courses and add lessons to each syllabus."}
               </p>
             </div>
 
             <div className="heading-mark">✦</div>
           </div>
 
-          {/* TRAINER REPORTS */}
-          {role === "Trainer" &&
-            activePage === "Reports" &&
-            !selectedCourse && (
-              <div style={{ marginTop: "28px" }}>
-                <div className="stats-grid">
-                  <div className="stat-card">
-                    <div className="stat-icon purple">▤</div>
-                    <div>
-                      <span>Total Courses</span>
-                      <strong>{courses.length}</strong>
-                    </div>
-                    <small>All courses</small>
-                  </div>
-
-                  <div className="stat-card">
-                    <div className="stat-icon green">✓</div>
-                    <div>
-                      <span>Total Lessons</span>
-                      <strong>{totalLessons}</strong>
-                    </div>
-                    <small>Across all courses</small>
-                  </div>
-
-                  <div className="stat-card">
-                    <div className="stat-icon orange">◷</div>
-                    <div>
-                      <span>Completed Lessons</span>
-                      <strong>{completedLessons}</strong>
-                    </div>
-                    <small>Recorded in this browser</small>
-                  </div>
-                </div>
-
-                <div
-                  className="table-panel"
-                  style={{
-                    marginTop: "25px",
-                    padding: "20px",
-                  }}
-                >
-                  <h2 style={{ color: "#282332" }}>
-                    Course Progress Overview
-                  </h2>
-
-                  {courses.length === 0 ? (
-                    <p>No courses available yet.</p>
-                  ) : (
-                    courses.map((course) => {
-                      const courseLessons =
-                        lessons[course.id] ?? [];
-
-                      const percentage =
-                        getCourseProgress(course.id);
-
-                      return (
-                        <div
-                          key={course.id}
-                          style={{
-                            padding: "18px 0",
-                            borderBottom: "1px solid #EEE8F5",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              gap: "12px",
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <strong>{course.title}</strong>
-
-                            <span
-                              style={{
-                                color: "#7200A8",
-                                fontWeight: 600,
-                              }}
-                            >
-                              {percentage}%
-                            </span>
-                          </div>
-
-                          <p
-                            style={{
-                              color: "#81798D",
-                              fontSize: "13px",
-                            }}
-                          >
-                            {
-                              courseLessons.filter(
-                                (lesson) =>
-                                  progress[course.id]?.[lesson.id]
-                              ).length
-                            }{" "}
-                            of {courseLessons.length} lessons completed
-                          </p>
-
-                          <div className="progress-track">
-                            <div
-                              className="progress-fill"
-                              style={{
-                                width: `${percentage}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-
-                  <p
-                    style={{
-                      color: "#81798D",
-                      fontSize: "12px",
-                      marginTop: "16px",
-                    }}
-                  >
-                    Lessons are loaded from Django. Progress is
-                    currently stored locally in this browser.
-                    Real student-by-student reports require the
-                    progress API and authentication.
-                  </p>
-                </div>
-              </div>
-            )}
-
           {/* TRAINER COURSE MANAGEMENT */}
-          {role === "Trainer" &&
-            activePage !== "Reports" &&
-            !selectedCourse && (
+          {!isStudent && !selectedCourse && (
               <>
                 <div className="stats-grid">
                   <div className="stat-card">
@@ -757,10 +416,13 @@ function CourseManagement() {
                   <div>
                     <h2>Course Management</h2>
                     <p>
-                      Create, organise and manage your courses.
+                      {canManageCourses
+                        ? "Create, organise and manage your courses."
+                        : "Open a course to add or remove lessons."}
                     </p>
                   </div>
 
+                  {canManageCourses && (
                   <button
                     className="primary-button"
                     onClick={() => {
@@ -778,9 +440,10 @@ function CourseManagement() {
                     <span>＋</span>
                     {showForm ? "Close Form" : "Add Course"}
                   </button>
+                  )}
                 </div>
 
-                {showForm && (
+                {canManageCourses && showForm && (
                   <form
                     className="course-form"
                     onSubmit={
@@ -965,6 +628,7 @@ function CourseManagement() {
                         </span>
 
                         <div className="action-buttons">
+                          {canManageCourses && (
                           <button
                             className="edit-action"
                             title="Edit course"
@@ -972,6 +636,7 @@ function CourseManagement() {
                           >
                             ✎
                           </button>
+                          )}
 
                           <button
                             className="edit-action"
@@ -981,6 +646,8 @@ function CourseManagement() {
                             ▷
                           </button>
 
+                          {canManageCourses && (
+                          <>
                           <button
                             className="edit-action"
                             title={
@@ -1000,6 +667,8 @@ function CourseManagement() {
                           >
                             ♧
                           </button>
+                          </>
+                          )}
                         </div>
                       </div>
                     ))
@@ -1015,7 +684,7 @@ function CourseManagement() {
             )}
 
           {/* STUDENT COURSE CATALOGUE */}
-          {role === "Student" && !selectedCourse && (
+          {isStudent && !selectedCourse && (
             <div style={{ marginTop: "28px" }}>
               <div
                 style={{
@@ -1143,24 +812,6 @@ function CourseManagement() {
                         "Explore this learning course."}
                     </p>
 
-                    <div className="learning-progress">
-                      <div className="progress-label">
-                        <span>Learning progress</span>
-                        <strong>
-                          {getCourseProgress(course.id)}%
-                        </strong>
-                      </div>
-
-                      <div className="progress-track">
-                        <div
-                          className="progress-fill"
-                          style={{
-                            width: `${getCourseProgress(course.id)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
                     <p
                       style={{
                         color: "#81798D",
@@ -1174,7 +825,7 @@ function CourseManagement() {
                       className="view-course-btn"
                       onClick={() => openCourse(course)}
                     >
-                      View Course →
+                      View Syllabus →
                     </button>
                   </div>
                 ))}
@@ -1234,7 +885,7 @@ function CourseManagement() {
                   </p>
 
                   {/* TRAINER ADD LESSON FORM */}
-                  {role === "Trainer" && (
+                  {canManageLessons && (
                     <form
                       onSubmit={addLesson}
                       style={{
@@ -1293,31 +944,6 @@ function CourseManagement() {
                     </form>
                   )}
 
-                  {/* STUDENT PROGRESS */}
-                  {role === "Student" && (
-                    <div style={{ marginTop: "24px" }}>
-                      <div className="learning-progress">
-                        <div className="progress-label">
-                          <span>Your course progress</span>
-                          <strong>
-                            {getCourseProgress(selectedCourse.id)}%
-                          </strong>
-                        </div>
-
-                        <div className="progress-track">
-                          <div
-                            className="progress-fill"
-                            style={{
-                              width: `${getCourseProgress(
-                                selectedCourse.id
-                              )}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {/* LESSON LIST FROM DJANGO */}
                   <div style={{ marginTop: "28px" }}>
                     <div
@@ -1352,7 +978,7 @@ function CourseManagement() {
                         <div className="empty-state">
                           <strong>No lessons added yet</strong>
                           <span>
-                            {role === "Trainer"
+                            {canManageLessons
                               ? "Use the form above to add the first lesson."
                               : "Your trainer has not added lessons to this course yet."}
                           </span>
@@ -1366,12 +992,6 @@ function CourseManagement() {
                         >
                           {(lessons[selectedCourse.id] ?? []).map(
                             (lesson, index) => {
-                              const isComplete = Boolean(
-                                progress[selectedCourse.id]?.[
-                                  lesson.id
-                                ]
-                              );
-
                               return (
                                 <div
                                   key={lesson.id}
@@ -1423,24 +1043,7 @@ function CourseManagement() {
                                       </p>
                                     </div>
 
-                                    {role === "Student" ? (
-                                      <button
-                                        className={
-                                          isComplete
-                                            ? "secondary-button"
-                                            : "primary-button"
-                                        }
-                                        onClick={() =>
-                                          toggleLessonComplete(
-                                            lesson.id
-                                          )
-                                        }
-                                      >
-                                        {isComplete
-                                          ? "✓ Completed"
-                                          : "Mark Complete"}
-                                      </button>
-                                    ) : (
+                                    {canManageLessons && (
                                       <button
                                         className="delete-action"
                                         title="Delete lesson"

@@ -7,6 +7,7 @@ interface BatchTableProps {
   onDelete: (batch: Batch) => void
   onStatusChange: (batch: Batch, status: BatchStatus) => Promise<void>
   isStatusUpdating: boolean
+  readOnly?: boolean
 }
 
 const statusLabels: Record<BatchStatus, string> = {
@@ -26,7 +27,7 @@ function formatDate(date: string): string {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(parsed)
 }
 
-export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatusUpdating }: BatchTableProps) {
+export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatusUpdating, readOnly = false }: BatchTableProps) {
   return (
     <div className="table-card">
       <div className="table-scroll">
@@ -65,7 +66,7 @@ export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatus
                 </td>
                 <td><span className="capacity-value">{batch.max_students}</span><span className="capacity-caption">students max</span></td>
                 <td>
-                  {allowedStatusTransitions[batch.status] ? (
+                  {!readOnly && allowedStatusTransitions[batch.status] ? (
                     <select
                       className={`status-transition-select status-${batch.status.toLowerCase()}`}
                       aria-label={`Change status for ${batch.name}`}
@@ -90,6 +91,7 @@ export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatus
                   )}
                 </td>
                 <td className="actions-cell">
+                  {!readOnly && (
                   <div className="batch-row-actions">
                     <button
                       type="button"
@@ -108,6 +110,7 @@ export function BatchTable({ batches, onEdit, onDelete, onStatusChange, isStatus
                       Delete
                     </button>
                   </div>
+                  )}
                 </td>
               </tr>
             ))}

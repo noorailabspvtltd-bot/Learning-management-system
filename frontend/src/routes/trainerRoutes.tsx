@@ -16,7 +16,7 @@ export const trainerRoutes: RouteObject = {
   children: [
     { index: true, element: <TrainerDashboard /> },
     // The batches page styles are scoped under .dashboard-shell (from DashboardLayout).
-    { path: "batches", element: <div className="dashboard-shell"><MyBatchesPage /></div> },
+    { path: "batches", element: <div className="dashboard-shell"><MyBatchesPage readOnly /></div> },
     { path: "attendance", element: <Attendance /> },
     { path: "assignments", element: <AssignmentList /> },
     { path: "assignments/new", element: <AssignmentForm /> },

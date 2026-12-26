@@ -83,8 +83,8 @@ class SeedDemoCommandTests(TestCase):
         run_seed()
 
         self.assertEqual(PracticeCourse.objects.count(), 2)
-        self.assertEqual(PracticeCourse.objects.filter(is_published=True).count(), 1)
-        self.assertEqual(PracticeCourse.objects.filter(is_published=False).count(), 1)
+        self.assertEqual(PracticeCourse.objects.filter(is_published=True).count(), 2)
+        self.assertEqual(PracticeCourse.objects.filter(is_published=False).count(), 0)
         for course in PracticeCourse.objects.all():
             self.assertEqual(course.lessons.count(), 3, course.title)
 

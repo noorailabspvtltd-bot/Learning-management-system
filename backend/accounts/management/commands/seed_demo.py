@@ -58,7 +58,7 @@ COURSES = [
     {
         "title": "Web Development Basics",
         "description": "Build simple web pages with HTML and CSS.",
-        "is_published": False,
+        "is_published": True,
         "lessons": [
             ("HTML Structure", "Headings, paragraphs, links and images."),
             ("Styling with CSS", "Colours, fonts, spacing and the box model."),
